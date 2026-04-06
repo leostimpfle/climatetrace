@@ -1,0 +1,12 @@
+[project]
+name = "climatetrace"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "duckdb>=1.5.1",
+    "iep",
+    "splink>=4.0.16",
+]
+
+[tool.uv.sources]
+iep = { path = "../iep", editable = true }

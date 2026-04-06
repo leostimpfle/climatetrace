@@ -1,0 +1,24 @@
+from pathlib import Path
+from typing import Final
+
+import duckdb
+from duckdb import DuckDBPyConnection, DuckDBPyRelation
+
+_INPUT: Final[Path] = Path(__file__).parents[1] / "input" / "climatetrace"
+_VERSION: Final[str] = "v5_5_0"
+
+
+def load_ownership(
+    connection: DuckDBPyConnection = duckdb.default_connection(),
+) -> DuckDBPyRelation:
+    path = Path(_INPUT, "*", "DATA", f"*emissions_sources_ownership_{_VERSION}.csv")
+    return connection.read_csv(path)
+
+
+def load_emissions(
+    connection: DuckDBPyConnection = duckdb.default_connection(),
+) -> DuckDBPyRelation:
+    return connection.read_csv(
+        Path(_INPUT, "*", "DATA", f"*emissions_sources_{_VERSION}.csv"),
+        dtype={"other1": "VARCHAR", "other2": "VARCHAR", "other3": "VARCHAR"},
+    )
