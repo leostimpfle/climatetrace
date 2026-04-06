@@ -3,8 +3,10 @@ name = "climatetrace"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
+    "altair>=6.0.0",
     "duckdb>=1.5.1",
     "iep",
+    "pyarrow>=23.0.1",
     "splink>=4.0.16",
 ]
 

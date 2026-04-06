@@ -13,12 +13,20 @@ if __name__ == "__main__":
     prediction.query(
         virtual_table_name=prediction.alias,
         sql_query=dedent(
-            f"""SELECT DISTINCT ON (unique_id_l)
+            f"""WITH ranked AS (
+                SELECT
+                    *,
+                    ROW_NUMBER() OVER (PARTITION BY unique_id_l ORDER BY match_weight DESC) AS rank_l,
+                    ROW_NUMBER() OVER (PARTITION BY unique_id_r ORDER BY match_weight DESC) AS rank_r
+                FROM {prediction.alias}
+            )
+            SELECT 
                 unique_id_l,
                 unique_id_r,
                 match_probability,
                 match_weight,
-            FROM {prediction.alias}
+            FROM ranked 
+            WHERE rank_l = 1 AND rank_r = 1
             ORDER BY unique_id_l, match_weight DESC"""
         ),
     ).to_csv("links.csv")
