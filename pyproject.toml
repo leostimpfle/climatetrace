@@ -6,8 +6,11 @@ dependencies = [
     "altair>=6.0.0",
     "duckdb>=1.5.1",
     "iep",
+    "maketables>=0.1.8",
     "pyarrow>=23.0.1",
+    "pyfixest>=0.50.1",
     "splink>=4.0.16",
+    "vl-convert-python>=1.9.0.post1",
 ]
 
 [tool.uv.sources]

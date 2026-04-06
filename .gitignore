@@ -1,2 +1,12 @@
 __pycache__
 input/climatetrace
+.DS_Store
+*.pdf
+*.aux
+*.bbl
+*.bcf
+*.fdb_latexmk
+*.fls
+*.log
+*.run.xml
+*.synctex.gz

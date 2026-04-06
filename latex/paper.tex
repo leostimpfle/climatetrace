@@ -1,0 +1,94 @@
+\documentclass{scrartcl}
+\usepackage{mlmodern}
+\usepackage[style=nature, url=false, isbn=false, doi=true]{biblatex} 
+\addbibresource{/Users/leonardstimpfle/references.bib} 
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{threeparttable}
+\usepackage{makecell}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[T1]{fontenc}
+
+
+\title{Assessment of the Climate Trace facility-level emissions database}
+\author{Leonard Stimpfle}
+% \institution{Ghent University}
+
+\begin{document}
+    \maketitle
+    \begin{abstract}
+        Independent assessment of the Climate Trace facility-level emissions database. Both power plants and manufacturing facilities. Strong correlation but very little power to explain within-facility level in particular for manufacturing. Caution for use in scientific research. 
+    \end{abstract}
+
+    \section{Introduction}
+    \parencite{lancellottiClosingGapsEmissions2025}: differences between power plants and manufacturing?
+
+    \parencite{gurneyAssessmentClimateTrace2024}
+    
+    remote sensing \parencite{liuDetectingHightemperatureAnomalies2021, coutureEstimatingCarbonDioxide2024, daspremontSatellitesTurnConcrete2025}
+    
+    used in (economic) research \parencite{kruseCarbonPricesEmissions2024, clausingGlobalEffectsCarbon2025}; \url{https://github.com/climatetracecoalition/peer-reviewed-publications}
+    
+    \section{Methods}
+    
+    \subsection{Industrial Emissions Portal}
+    \parencite{europeanenvironmentagencyIndustrialEmissionsDirective2026}
+
+    \subsection{Facility matching}
+    \parencite{enamoradoUsingProbabilisticModel2019,linacreSplinkFreeSoftware2022}
+    
+    \subsection{Regression analysis}
+    \begin{align}
+        Y_{ft}^\text{ct} &= \alpha + \beta\times Y_{ft}^\text{iep} + X_f + \epsilon_{ft},
+    \end{align}
+    where $Y_{ft}^\text{ct}$ is the value of variable $Y$ reported by Climate Trace for facility $f$ in year $t$.
+
+    \section{Results}
+    
+    Figure \ref{fig:scatter-full} and Figure \ref{fig:scatter-manufacturing}
+    
+    Table \ref{tab:regressions-simple} confirms strong correlation 
+
+    Table \ref{tab:regressions-fixed-effects} shows within facilities estimates
+    
+    \begin{figure}
+        \caption{}
+        \label{fig:scatter-full}
+        \includegraphics[width=\textwidth]{figures/scatter-full.pdf}
+    \end{figure}
+    \begin{figure}
+        \caption{}
+        \label{fig:scatter-manufacturing}
+        \includegraphics[width=\textwidth]{figures/scatter-manufacturing.pdf}
+    \end{figure}
+    
+    \begin{table}
+        \footnotesize
+        \caption{OLS regressions}
+        \label{tab:regressions-simple}
+        \include{tables/regression-simple.tex}
+    \end{table}
+
+    \begin{table}
+        \footnotesize
+        \caption{Fixed effects regressions}
+        \label{tab:regressions-fixed-effects}
+        \include{tables/regression-fixed-effects.tex}
+    \end{table}
+    
+    \begin{table}
+        \footnotesize
+        \caption{Manufacturing subsectors}
+        \label{tab:regressions-by-subsector}
+
+    \end{table}
+    
+
+    \section{Discussion}
+
+    \newpage
+    \printbibliography
+\end{document}

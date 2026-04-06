@@ -1,0 +1,34 @@
+\begin{threeparttable}
+\begingroup
+\renewcommand\cellalign{t}
+\renewcommand\arraystretch{1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}l>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+ & \multicolumn{3}{c}{$\operatorname{Emissions}^\text{ct}_{ft}$} & \multicolumn{3}{c}{$\ln\operatorname{Emissions}^\text{ct}_{ft}$} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+ & (1) & (2) & (3) & (4) & (5) & (6) \\
+\midrule
+\addlinespace[1ex]
+$\operatorname{Emissions}^\text{iep}_{ft}$ & \makecell{0.882*** \\ (0.049)} & \makecell{1.249*** \\ (0.121)} & \makecell{0.843*** \\ (0.052)} &  &  &  \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+$\ln\operatorname{Emissions}^\text{iep}_{ft}$ &  &  &  & \makecell{0.939*** \\ (0.040)} & \makecell{0.903*** \\ (0.073)} & \makecell{0.948*** \\ (0.048)} \\
+\addlinespace[0.5ex]
+\midrule
+\addlinespace[1ex]
+Observations & 2,054 & 721 & 1,333 & 2,054 & 721 & 1,333 \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+Clusters & 596 & 200 & 396 & 596 & 200 & 396 \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+$R^2$ & 0.773 & 0.548 & 0.882 & 0.472 & 0.5 & 0.46 \\
+\addlinespace[0.5ex]
+\bottomrule
+\end{tabularx}
+\endgroup
+\noindent\begin{minipage}{\linewidth}\smallskip\footnotesize
+Significance levels: * p < 0.1, ** p < 0.05, *** p < 0.01. Format of coefficient cell: Coefficient   (Std. Error)\end{minipage}
+
+\end{threeparttable}

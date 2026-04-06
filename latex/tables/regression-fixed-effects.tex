@@ -1,0 +1,41 @@
+\begin{threeparttable}
+\begingroup
+\renewcommand\cellalign{t}
+\renewcommand\arraystretch{1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}l>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+ & \multicolumn{3}{c}{$\operatorname{Emissions}^\text{ct}_{ft}$} & \multicolumn{3}{c}{$\ln\operatorname{Emissions}^\text{ct}_{ft}$} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+ & (1) & (2) & (3) & (4) & (5) & (6) \\
+\midrule
+\addlinespace[1ex]
+$\operatorname{Emissions}^\text{iep}_{ft}$ & \makecell{0.733*** \\ (0.076)} & \makecell{0.401* \\ (0.214)} & \makecell{0.758*** \\ (0.083)} &  &  &  \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+$\ln\operatorname{Emissions}^\text{iep}_{ft}$ &  &  &  & \makecell{0.598*** \\ (0.051)} & \makecell{-0.023 \\ (0.081)} & \makecell{0.681*** \\ (0.053)} \\
+\addlinespace[0.5ex]
+\midrule
+\addlinespace[1ex]
+Facility fixed effects & x & x & x & x & x & x \\
+\addlinespace[0.5ex]
+\midrule
+\addlinespace[1ex]
+Observations & 2,006 & 712 & 1,294 & 2,006 & 712 & 1,294 \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+Clusters & 548 & 191 & 357 & 548 & 191 & 357 \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+$R^2$ & 0.992 & 0.99 & 0.993 & 0.979 & 0.969 & 0.984 \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+Within $R^2$ & 0.671 & 0.113 & 0.764 & 0.322 & 0.000229 & 0.483 \\
+\addlinespace[0.5ex]
+\bottomrule
+\end{tabularx}
+\endgroup
+\noindent\begin{minipage}{\linewidth}\smallskip\footnotesize
+Significance levels: * p < 0.1, ** p < 0.05, *** p < 0.01. Format of coefficient cell: Coefficient   (Std. Error)\end{minipage}
+
+\end{threeparttable}
