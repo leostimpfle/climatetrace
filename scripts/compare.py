@@ -1,4 +1,5 @@
 from pathlib import Path
+from textwrap import dedent
 from typing import Final
 
 import altair
@@ -8,22 +9,26 @@ import maketables
 import pyfixest
 
 import climatetrace
+from climatetrace.utils import map_iso3_to_iso2
 
 OUTPUT: Final[Path] = Path(__file__).parents[1] / "latex"
 SECTORS: Final[tuple[str, ...]] = (
     "electricity-generation",
     "aluminium",
     "cement",
+    "glass",
     "iron-and-steel",
-    # "lime",
-    # "other-metals",
+    "lime",
+    "other-metals",
     "petrochemical-steam-cracking",
     "pulp-and-paper",
 )
 
 _LABELS: Final[dict[str, str]] = {
     "tco2_l": r"$\operatorname{Emissions}^\text{ct}_{ft}$",
+    "d_tco2_l": r"$\Delta\operatorname{Emissions}^\text{ct}_{ft}$",
     "tco2_r": r"$\operatorname{Emissions}^\text{iep}_{ft}$",
+    "d_tco2_r": r"$\Delta\operatorname{Emissions}^\text{iep}_{ft}$",
     "log(tco2_l)": r"$\ln\operatorname{Emissions}^\text{ct}_{ft}$",
     "log(tco2_r)": r"$\ln\operatorname{Emissions}^\text{iep}_{ft}$",
     "C(sector, contr.treatment('Power'))[T.Manufacturing]": r"$1_f^\text{Manufacturing}$",
@@ -47,15 +52,17 @@ if __name__ == "__main__":
         )
         .create("climatetrace")
     )
-    data_climatetrace = connection.table("climatetrace")
-    data_iep = (
+    data_climatetrace = map_iso3_to_iso2(
+        data=connection.table("climatetrace"), connection=connection
+    )
+    (
         iep.facility.pollutant_release.load(
             layout="long", sanitise=False, deduplicate=False, connection=connection
         )
         .filter("pollutantCode = 'CO2' AND medium = 'AIR'")
         .join(
             iep.facility.facility.load(connection=connection).select(
-                "lower(Facility_INSPIRE_ID) AS Facility_INSPIRE_ID, nameOfFeature"
+                "lower(Facility_INSPIRE_ID) AS Facility_INSPIRE_ID, nameOfFeature, countryCode"
             ),
             condition="Facility_INSPIRE_ID",
             how="left",
@@ -66,11 +73,42 @@ if __name__ == "__main__":
             how="inner",
         )
         .aggregate(
-            "unique_id_l, unique_id_r, nameOfFeature AS source_name_r, reportingYear AS year, SUM(totalPollutantQuantityKg)/1000 AS tco2_r"
+            "unique_id_l, unique_id_r, countryCode AS country_code, nameOfFeature AS source_name_r, reportingYear AS year, SUM(totalPollutantQuantityKg)/1000 AS tco2_r"
         )
+        .create("iep")
+    )
+    data_iep = connection.table("iep")
+    data_climatetrace.join(
+        data_iep.select("country_code").distinct(),
+        condition="iso2_country = country_code",
+        how="inner",
+    ).create_view("_match", replace=True)
+    connection.sql(
+        dedent(
+            """SELECT
+                COALESCE(subsector, 'Total') AS "Climate Trace Subsector",
+                COUNT(DISTINCT unique_id_r) AS Matched,
+                COUNT(DISTINCT unique_id_l) AS Total,
+                COUNT(DISTINCT unique_id_r) / COUNT(DISTINCT unique_id_l) AS "Match share (facilities)",
+                COALESCE(SUM(tco2_l) FILTER(unique_id_r NOT NULL), 0) / SUM(tco2_l) AS "Match share (tCO2)"
+            FROM _match
+            GROUP BY ROLLUP(subsector)
+            ORDER BY GROUPING(subsector), subsector"""
+        )
+    ).df().to_latex(
+        OUTPUT / "tables" / "match-share.tex",
+        formatters={
+            "Matched": lambda x: f"{x:,.0f}",
+            "Total": lambda x: f"{x:,.0f}",
+            "Match share (facilities)": lambda x: f"{x * 100:.1f}\\%",
+            "Match share (tCO2)": lambda x: f"{x * 100:.1f}\\%",
+        },
+        escape=True,
+        index=False,
+        column_format="lcccc",
     )
     data_climatetrace.join(
-        data_iep, condition="year, unique_id_l, unique_id_r", how="inner"
+        data_iep, condition="year, unique_id_l, unique_id_r", how="left"
     ).select(
         "*, CASE WHEN subsector = 'electricity-generation' THEN 'Power' ELSE 'Manufacturing' END AS sector"
     ).create("data")
@@ -163,24 +201,41 @@ if __name__ == "__main__":
     ).save(OUTPUT / "figures" / "scatter-manufacturing.pdf")
 
     # %%
+    sample = (
+        connection.table("data")
+        .select(
+            dedent(
+                """*,
+                tco2_l - LAG(tco2_l, 1) OVER (PARTITION BY unique_id_l ORDER BY year) AS d_tco2_l,
+                tco2_r - LAG(tco2_r, 1) OVER (PARTITION BY unique_id_l ORDER BY year) AS d_tco2_r
+                """
+            )
+        )
+        .filter(
+            f"subsector IN {SECTORS} AND COALESCE(tco2_r > 1e3, FALSE) and COALESCE(tco2_l > 1e3)"
+        )
+        .df()
+    )
     fits_linear = pyfixest.feols(
-        data=connection.table("data")
-        .filter(f"subsector IN {SECTORS} AND tco2_r > 1e3 and tco2_l > 1e3")
-        .df(),
+        data=sample,
         fml="tco2_l ~ tco2_r",
         fsplit="sector",
         vcov={"CRV1": "unique_id_l"},
     )
     fits_log = pyfixest.feols(
-        data=connection.table("data")
-        .filter(f"subsector IN {SECTORS} AND tco2_r > 1e3 and tco2_l > 1e3")
-        .df(),
+        data=sample,
         fml="log(tco2_l) ~ log(tco2_r)",
         fsplit="sector",
         vcov={"CRV1": "unique_id_l"},
     )
+    fits_fd = pyfixest.feols(
+        data=sample,
+        fml="d_tco2_l ~ d_tco2_r",
+        fsplit="sector",
+        vcov={"CRV1": "unique_id_l"},
+    )
     maketables.ETable(
-        [fits_linear, fits_log],
+        [fits_linear, fits_log, fits_fd],
         labels=_LABELS,
         cat_template="",
         model_stats=["N", "n_clusters", "r2"],
@@ -192,23 +247,25 @@ if __name__ == "__main__":
     )
 
     fits_linear = pyfixest.feols(
-        data=connection.table("data")
-        .filter(f"subsector IN {SECTORS} AND tco2_r > 1e3 and tco2_l > 1e3")
-        .df(),
+        data=sample,
         fml="tco2_l ~ tco2_r | unique_id_l",
         fsplit="sector",
         vcov={"CRV1": "unique_id_l"},
     )
     fits_log = pyfixest.feols(
-        data=connection.table("data")
-        .filter(f"subsector IN {SECTORS} AND tco2_r > 1e3 and tco2_l > 1e3")
-        .df(),
+        data=sample,
         fml="log(tco2_l) ~ log(tco2_r) | unique_id_l",
         fsplit="sector",
         vcov={"CRV1": "unique_id_l"},
     )
+    fits_fd = pyfixest.feols(
+        data=sample,
+        fml="d_tco2_l ~ d_tco2_r | unique_id_l",
+        fsplit="sector",
+        vcov={"CRV1": "unique_id_l"},
+    )
     maketables.ETable(
-        [fits_linear, fits_log],
+        [fits_linear, fits_log, fits_fd],
         labels=_LABELS,
         cat_template="",
         model_stats=["N", "n_clusters", "r2", "r2_within"],

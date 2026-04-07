@@ -12,16 +12,30 @@ def link(connection: DuckDBPyConnection = duckdb.default_connection()) -> splink
     settings = splink.SettingsCreator(
         link_type="link_only",
         comparisons=[
-            cl.JaroWinklerAtThresholds(
-                col_name="facility_name",
-                score_threshold_or_thresholds=[0.90, 0.80],
+            cl.CustomComparison(
+                output_column_name="facility_name",
+                comparison_levels=[
+                    cll.NullLevel("facility_name"),
+                    cll.CustomLevel(
+                        "contains(facility_name_l, facility_name_r) OR contains(facility_name_r, facility_name_l)"
+                    ),
+                    cll.JaroWinklerLevel(
+                        col_name="facility_name", distance_threshold=0.9
+                    ),
+                    cll.JaroWinklerLevel(
+                        col_name="facility_name", distance_threshold=0.8
+                    ),
+                    cll.ElseLevel(),
+                ],
             ),
             cl.JaroWinklerAtThresholds(
                 col_name="parent_company_name",
                 score_threshold_or_thresholds=[0.95, 0.80],
             ),
             cl.DistanceInKMAtThresholds(
-                long_col="longitude", lat_col="latitude", km_thresholds=[1, 10, 50, 100]
+                long_col="longitude",
+                lat_col="latitude",
+                km_thresholds=[0.5, 1, 2.5, 5, 10, 25, 50, 100],
             ),
             cl.CustomComparison(
                 output_column_name="nace_code",
@@ -35,6 +49,23 @@ def link(connection: DuckDBPyConnection = duckdb.default_connection()) -> splink
                     cll.CustomLevel(
                         sql_condition="nace_code_l[:2] = nace_code_r[:2]",
                         label_for_charts="NACE 2-digit",
+                    ),
+                    cll.ElseLevel(),
+                ],
+            ),
+            cl.CustomComparison(
+                output_column_name="emissions",
+                comparison_levels=[
+                    cll.CustomLevel(
+                        label_for_charts="Null",
+                        sql_condition="list_count(tco2_l) = 0 OR list_count(tco2_r) = 0",
+                    ).configure(is_null_level=True),
+                    *(
+                        cll.CustomLevel(
+                            label_for_charts=f"<= {order}",
+                            sql_condition=f"list_avg(list_transform(list_zip(tco2_l, tco2_r), x -> (x[1] - x[2])/GREATEST(x[1], x[2]))) < {order}",
+                        )
+                        for order in [0.25, 0.5]
                     ),
                     cll.ElseLevel(),
                 ],
@@ -60,6 +91,12 @@ def link(connection: DuckDBPyConnection = duckdb.default_connection()) -> splink
                 "country_code",
                 "parent_company_name",
                 "facility_name",
+            ),
+            splink.block_on(
+                "country_code",
+                "nace_code",
+                "ROUND(longitude, 2)",
+                "ROUND(latitude, 2)",
             ),
         ],
         recall=0.6,

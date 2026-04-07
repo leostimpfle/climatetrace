@@ -3,34 +3,37 @@
 \renewcommand\cellalign{t}
 \renewcommand\arraystretch{1}
 \setlength{\tabcolsep}{3pt}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}l>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}l>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
 \toprule
- & \multicolumn{3}{c}{$\operatorname{Emissions}^\text{ct}_{ft}$} & \multicolumn{3}{c}{$\ln\operatorname{Emissions}^\text{ct}_{ft}$} \\
-\cmidrule(lr){2-4} \cmidrule(lr){5-7}
- & (1) & (2) & (3) & (4) & (5) & (6) \\
+ & \multicolumn{3}{c}{$\operatorname{Emissions}^\text{ct}_{ft}$} & \multicolumn{3}{c}{$\ln\operatorname{Emissions}^\text{ct}_{ft}$} & \multicolumn{3}{c}{$\Delta\operatorname{Emissions}^\text{ct}_{ft}$} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+ & (1) & (2) & (3) & (4) & (5) & (6) & (7) & (8) & (9) \\
 \midrule
 \addlinespace[1ex]
-$\operatorname{Emissions}^\text{iep}_{ft}$ & \makecell{0.733*** \\ (0.076)} & \makecell{0.401* \\ (0.214)} & \makecell{0.758*** \\ (0.083)} &  &  &  \\
+$\operatorname{Emissions}^\text{iep}_{ft}$ & \makecell{0.878*** \\ (0.037)} & \makecell{0.385* \\ (0.196)} & \makecell{0.913*** \\ (0.030)} &  &  &  &  &  &  \\
 \addlinespace[0.5ex]
 \addlinespace[0.5ex]
-$\ln\operatorname{Emissions}^\text{iep}_{ft}$ &  &  &  & \makecell{0.598*** \\ (0.051)} & \makecell{-0.023 \\ (0.081)} & \makecell{0.681*** \\ (0.053)} \\
+$\ln\operatorname{Emissions}^\text{iep}_{ft}$ &  &  &  & \makecell{0.602*** \\ (0.041)} & \makecell{-0.037 \\ (0.060)} & \makecell{0.705*** \\ (0.043)} &  &  &  \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+$\Delta\operatorname{Emissions}^\text{iep}_{ft}$ &  &  &  &  &  &  & \makecell{0.911*** \\ (0.048)} & \makecell{0.371 \\ (0.451)} & \makecell{0.935*** \\ (0.045)} \\
 \addlinespace[0.5ex]
 \midrule
 \addlinespace[1ex]
-Facility fixed effects & x & x & x & x & x & x \\
+Facility fixed effects & x & x & x & x & x & x & x & x & x \\
 \addlinespace[0.5ex]
 \midrule
 \addlinespace[1ex]
-Observations & 2,006 & 712 & 1,294 & 2,006 & 712 & 1,294 \\
+Observations & 2,849 & 1,112 & 1,737 & 2,849 & 1,112 & 1,737 & 1,902 & 747 & 1,155 \\
 \addlinespace[0.5ex]
 \addlinespace[0.5ex]
-Clusters & 548 & 191 & 357 & 548 & 191 & 357 \\
+Clusters & 788 & 306 & 482 & 788 & 306 & 482 & 654 & 256 & 398 \\
 \addlinespace[0.5ex]
 \addlinespace[0.5ex]
-$R^2$ & 0.992 & 0.99 & 0.993 & 0.979 & 0.969 & 0.984 \\
+$R^2$ & 0.993 & 0.99 & 0.994 & 0.98 & 0.971 & 0.985 & 0.771 & 0.246 & 0.839 \\
 \addlinespace[0.5ex]
 \addlinespace[0.5ex]
-Within $R^2$ & 0.671 & 0.113 & 0.764 & 0.322 & 0.000229 & 0.483 \\
+Within $R^2$ & 0.763 & 0.106 & 0.847 & 0.344 & 0.000792 & 0.528 & 0.715 & 0.05 & 0.803 \\
 \addlinespace[0.5ex]
 \bottomrule
 \end{tabularx}

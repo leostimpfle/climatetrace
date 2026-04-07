@@ -39,14 +39,28 @@
 
     \subsection{Facility matching}
     \parencite{enamoradoUsingProbabilisticModel2019,linacreSplinkFreeSoftware2022}
+    Table \ref{tab:match-share}
     
     \subsection{Regression analysis}
+    To assess the Climate Trace data more formally, we estimate linear regressions of the form
     \begin{align}
-        Y_{ft}^\text{ct} &= \alpha + \beta\times Y_{ft}^\text{iep} + X_f + \epsilon_{ft},
+        \label{eq:specification}
+        \operatorname{Emissions}_{ft}^\text{ct} &= \alpha + \beta \operatorname{Emissions}_{ft}^\text{iep} + \epsilon_{ft},
     \end{align}
-    where $Y_{ft}^\text{ct}$ is the value of variable $Y$ reported by Climate Trace for facility $f$ in year $t$.
-
+    where $\operatorname{Emissions}_{ft}^\text{ct}$ and $\operatorname{Emissions}_{ft}^\text{iep}$ are the $\operatorname{CO}_2$ emissions reported for facility $f$ and year $t$ by Climate Trace and the Industrial Emissions Portal, respectively. The coefficient $\beta$ represents the change in $\operatorname{Emissions}_{ft}^\text{ct}$ per unit change in $\operatorname{Emissions}_{ft}$.
+    
+    We also estimate specification \eqref{eq:specification} with log-transformed variables $\ln\operatorname{Emissions}_{ft}$ and in first differences $\Delta\operatorname{Emissions}_{ft} = \operatorname{Emissions}_{ft} - \operatorname{Emissions}_{f,t-1}$ in which case $\beta$ represents a relative change.
+    
+    % We estimate specification \eqref{eq:specification} directly with emissions $\operatorname{Emissions}_{ft}$ \ln\operatorname{Emissions}_{ft}$ and first differences $\Delta\operatorname{Emissions}_{ft} = \operatorname{Emissions}_{ft}-\operatorname{Emissions}_{f,t-1}$.
     \section{Results}
+
+
+    \begin{table}
+        \caption{}
+        \footnotesize
+        \label{tab:match-share}
+        \include{tables/match-share}
+    \end{table}
     
     Figure \ref{fig:scatter-full} and Figure \ref{fig:scatter-manufacturing}
     
@@ -66,14 +80,14 @@
     \end{figure}
     
     \begin{table}
-        \footnotesize
+        \tiny
         \caption{OLS regressions}
         \label{tab:regressions-simple}
         \include{tables/regression-simple.tex}
     \end{table}
 
     \begin{table}
-        \footnotesize
+        \tiny
         \caption{Fixed effects regressions}
         \label{tab:regressions-fixed-effects}
         \include{tables/regression-fixed-effects.tex}
