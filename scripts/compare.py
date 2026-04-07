@@ -45,6 +45,8 @@ if __name__ == "__main__":
     links = connection.read_csv("links.csv")
     (
         climatetrace.climatetrace.load_emissions(connection=connection)
+        # Exclude facilities whose Climate Trace data comes from E-PRTR/IEP
+        .filter("NOT starts_with(native_source_id, 'eprtr')")
         .join(links, condition="source_id = unique_id_l", how="left")
         .filter("gas = 'co2'")
         .aggregate(
