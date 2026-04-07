@@ -46,7 +46,8 @@ if __name__ == "__main__":
     (
         climatetrace.climatetrace.load_emissions(connection=connection)
         # Exclude facilities whose Climate Trace data comes from E-PRTR/IEP
-        .filter("NOT starts_with(native_source_id, 'eprtr')")
+        # .filter("NOT starts_with(native_source_id, 'eprtr')")
+        .filter(f"subsector IN {SECTORS}")
         .join(links, condition="source_id = unique_id_l", how="left")
         .filter("gas = 'co2'")
         .aggregate(
@@ -79,7 +80,7 @@ if __name__ == "__main__":
         )
         .create("iep")
     )
-    data_iep = connection.table("iep")
+    data_iep = connection.table("iep").filter("country_code NOT IN ('GB', 'NO')")
     data_climatetrace.join(
         data_iep.select("country_code").distinct(),
         condition="iso2_country = country_code",
@@ -89,10 +90,21 @@ if __name__ == "__main__":
         dedent(
             """SELECT
                 COALESCE(subsector, 'Total') AS "Climate Trace Subsector",
-                COUNT(DISTINCT unique_id_r) AS Matched,
-                COUNT(DISTINCT unique_id_l) AS Total,
-                COUNT(DISTINCT unique_id_r) / COUNT(DISTINCT unique_id_l) AS "Match share (facilities)",
-                COALESCE(SUM(tco2_l) FILTER(unique_id_r NOT NULL), 0) / SUM(tco2_l) AS "Match share (tCO2)"
+                COUNT(DISTINCT unique_id_l) FILTER (
+                    tco2_l > 0.0
+                ) AS Total,
+                --COUNT(DISTINCT unique_id_r) AS Matched,
+                COUNT(DISTINCT unique_id_r) FILTER (
+                    unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND tco2_r > 0)
+                ) AS "Matched",
+                COUNT(
+                    DISTINCT unique_id_r 
+                ) FILTER (
+                    unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND tco2_r > 0)
+                )/ COUNT(
+                    DISTINCT unique_id_l 
+                ) FILTER (tco2_l > 0) AS "Matched facilities",
+                COALESCE(SUM(tco2_l) FILTER(unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND tco2_r > 0)), 0) / SUM(tco2_l) AS "Matched emissions"
             FROM _match
             GROUP BY ROLLUP(subsector)
             ORDER BY GROUPING(subsector), subsector"""
@@ -101,13 +113,14 @@ if __name__ == "__main__":
         OUTPUT / "tables" / "match-share.tex",
         formatters={
             "Matched": lambda x: f"{x:,.0f}",
+            "Matched (with emissions)": lambda x: f"{x:,.0f}",
             "Total": lambda x: f"{x:,.0f}",
-            "Match share (facilities)": lambda x: f"{x * 100:.1f}\\%",
-            "Match share (tCO2)": lambda x: f"{x * 100:.1f}\\%",
+            "Matched facilities": lambda x: f"{x * 100:.1f}\\%",
+            "Matched emissions": lambda x: f"{x * 100:.1f}\\%",
         },
         escape=True,
         index=False,
-        column_format="lcccc",
+        column_format="lccccc",
     )
     data_climatetrace.join(
         data_iep, condition="year, unique_id_l, unique_id_r", how="left"
@@ -213,9 +226,7 @@ if __name__ == "__main__":
                 """
             )
         )
-        .filter(
-            f"subsector IN {SECTORS} AND COALESCE(tco2_r > 1e3, FALSE) and COALESCE(tco2_l > 1e3)"
-        )
+        .filter(f"subsector IN {SECTORS}")
         .df()
     )
     fits_linear = pyfixest.feols(
