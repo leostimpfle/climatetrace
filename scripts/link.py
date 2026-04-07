@@ -8,7 +8,7 @@ if __name__ == "__main__":
     connection = duckdb.connect()
     linker = link(connection=connection)
     prediction = linker.inference.predict(
-        threshold_match_probability=0.5
+        threshold_match_probability=0.25,
     ).as_duckdbpyrelation()
     prediction.query(
         virtual_table_name=prediction.alias,
@@ -30,9 +30,45 @@ if __name__ == "__main__":
             ORDER BY unique_id_l, match_weight DESC"""
         ),
     ).to_csv("links.csv")
-    # linker.visualisations.m_u_parameters_chart().save(
-    #     r"/Users/leonardstimpfle/Downloads/ps.html"
+    linker.visualisations.m_u_parameters_chart().save(
+        r"/Users/leonardstimpfle/Downloads/ps.html"
+    )
+    linker.visualisations.match_weights_chart().save(
+        r"/Users/leonardstimpfle/Downloads/ct.html"
+    )
+
+    # %%
+    # tmp = (
+    #     connection.table("climatetrace")
+    #     .select("unique_id, country_code")
+    #     .join(
+    #         load_emissions(connection=connection)
+    #         .filter("gas = 'co2'")
+    #         .aggregate("source_id, subsector, SUM(emissions_quantity) AS tco2"),
+    #         condition="unique_id = source_id",
+    #         how="left",
+    #     )
+    #     .join(
+    #         prediction.select("unique_id_l, unique_id_r"),
+    #         condition="unique_id = unique_id_l",
+    #         how="left",
+    #     )
+    #     .join(
+    #         prediction.select("country_code_r").distinct(),
+    #         condition="country_code = country_code_r",
+    #         how="inner",
+    #     )
+    #     .aggregate(
+    #         "country_code, subsector, COALESCE(SUM(tco2) FILTER(unique_id_r NOT NULL), 0) AS tco2_matched, SUM(tco2) AS tco2_total"
+    #     )
     # )
-    # linker.visualisations.match_weights_chart().save(
-    #     r"/Users/leonardstimpfle/Downloads/ct.html"
+    # altair.Chart(
+    #     tmp.filter("tco2_total > 0.0 AND tco2_matched > 0.0")
+    # ).mark_point().encode(
+    #     x=altair.X("tco2_total:Q").scale(type="log"),
+    #     y=altair.Y("tco2_matched:Q").scale(type="log"),
+    #     color="subsector:N",
+    #     tooltip=["country_code", "subsector"],
+    # ).properties(width=400, height=400).save(
+    #     r"/Users/leonardstimpfle/Downloads/match-share.html"
     # )

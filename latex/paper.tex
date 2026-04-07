@@ -1,0 +1,113 @@
+\documentclass{scrartcl}
+\usepackage{mlmodern}
+\usepackage[style=nature, url=false, isbn=false, doi=true]{biblatex} 
+\addbibresource{/Users/leonardstimpfle/references.bib} 
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{threeparttable}
+\usepackage{makecell}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[T1]{fontenc}
+
+
+\title{Assessment of the Climate Trace facility-level emissions database}
+\author{Leonard Stimpfle}
+% \institution{Ghent University}
+
+\begin{document}
+    \maketitle
+    \begin{abstract}
+        Independent assessment of the Climate Trace facility-level emissions database. Both power plants and manufacturing facilities. Strong correlation but very little power to explain within-facility level in particular for manufacturing. Caution for use in scientific research. 
+    \end{abstract}
+
+    \section{Introduction}
+    \parencite{lancellottiClosingGapsEmissions2025}: differences between power plants and manufacturing?
+
+    \parencite{gurneyAssessmentClimateTrace2024}
+    
+    remote sensing \parencite{liuDetectingHightemperatureAnomalies2021, coutureEstimatingCarbonDioxide2024, daspremontSatellitesTurnConcrete2025}
+    
+    used in (economic) research \parencite{kruseCarbonPricesEmissions2024, clausingGlobalEffectsCarbon2025}; \url{https://github.com/climatetracecoalition/peer-reviewed-publications}
+    
+    \section{Methods}
+    
+    \subsection{Industrial Emissions Portal}
+    \parencite{europeanenvironmentagencyIndustrialEmissionsDirective2026}
+
+    \subsection{Facility matching}
+    \parencite{enamoradoUsingProbabilisticModel2019,linacreSplinkFreeSoftware2022}
+    Table \ref{tab:match-share}
+    
+    \subsection{Regression analysis}
+    We use a linear regressions to assess the Climate Trace emissions data more formally. Our baseline is a simple specification of the form
+    \begin{align}
+        \label{eq:specification}
+        \operatorname{Emissions}_{ft}^\text{ct} &= \alpha + \beta \operatorname{Emissions}_{ft}^\text{iep} + \epsilon_{ft},
+    \end{align}
+    where $\operatorname{Emissions}_{ft}^\text{ct}$ and $\operatorname{Emissions}_{ft}^\text{iep}$ are the $\operatorname{CO}_2$ emissions reported for facility $f$ and year $t$ by Climate Trace and the Industrial Emissions Portal, respectively. The coefficient $\beta$ represents the change in $\operatorname{Emissions}_{ft}^\text{ct}$ per unit change in $\operatorname{Emissions}_{ft}$.
+    
+    \paragraph{Transformations}
+    While specification \eqref{eq:specification} captures the correlation in emission levels, it is also important to understand the correlation in changes in emissions. To this end, we estimate specification \eqref{eq:specification} with log-transformed variables $\ln\operatorname{Emissions}_{ft}$ and in first differences $\Delta\operatorname{Emissions}_{ft} = \operatorname{Emissions}_{ft} - \operatorname{Emissions}_{f,t-1}$. 
+
+    \paragraph{Fixed effects}
+    Finally, we also estimate a version of \eqref{eq:specification} using facility fixed effects $X_f$ to absorb any time-invariant heterogeneity between facilities and restrict the identifying variation to the longitudinal variation within each facility. 
+    
+    \section{Results}
+
+
+    \begin{table}
+        \caption{Descriptive statistics of matched sample}
+        \footnotesize
+        \label{tab:match-share}
+        \include{tables/match-share}
+    \end{table}
+    
+    Figure \ref{fig:scatter-full} and Figure \ref{fig:scatter-manufacturing}
+    
+    Table \ref{tab:regressions-simple} confirms strong correlation 
+
+    Table \ref{tab:regressions-fixed-effects} shows within facilities estimates
+    
+    \begin{figure}
+        \caption{}
+        \label{fig:scatter-full}
+        \includegraphics[width=\textwidth]{figures/scatter-full.pdf}
+    \end{figure}
+    \begin{figure}
+        \caption{}
+        \label{fig:scatter-manufacturing}
+        \includegraphics[width=\textwidth]{figures/scatter-manufacturing.pdf}
+    \end{figure}
+    
+    \begin{table}
+        \tiny
+        \caption{OLS regressions}
+        \label{tab:regressions-simple}
+        \include{tables/regression-simple.tex}
+    \end{table}
+
+    \begin{table}
+        \tiny
+        \caption{Fixed effects regressions}
+        \label{tab:regressions-fixed-effects}
+        \include{tables/regression-fixed-effects.tex}
+    \end{table}
+    
+    \begin{table}
+        \footnotesize
+        \caption{Manufacturing subsectors}
+        \label{tab:regressions-by-subsector}
+
+    \end{table}
+    
+
+    \section{Discussion}
+    
+    waste gases
+
+    \newpage
+    \printbibliography
+\end{document}

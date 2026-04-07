@@ -1,197 +1,15 @@
 from pathlib import Path
 from textwrap import dedent
+from typing import Final
 
 import duckdb
 import iep  # ty:ignore[unresolved-import]
 from duckdb import DuckDBPyConnection, DuckDBPyRelation
+from utils import map_iso3_to_iso2
 
 import climatetrace
 
-_COLUMNS: list[str] = [
-    "unique_id",
-    "country_code",
-    "parent_company_name",
-    "facility_name",
-    "longitude",
-    "latitude",
-    "nace_code",
-]
-_ISO3_TO_ISO2 = {
-    "AFG": "AF",
-    "ALB": "AL",
-    "DZA": "DZ",
-    "AND": "AD",
-    "AGO": "AO",
-    "ARG": "AR",
-    "ARM": "AM",
-    "AUS": "AU",
-    "AUT": "AT",
-    "AZE": "AZ",
-    "BHS": "BS",
-    "BHR": "BH",
-    "BGD": "BD",
-    "BLR": "BY",
-    "BEL": "BE",
-    "BLZ": "BZ",
-    "BEN": "BJ",
-    "BTN": "BT",
-    "BOL": "BO",
-    "BIH": "BA",
-    "BWA": "BW",
-    "BRA": "BR",
-    "BRN": "BN",
-    "BGR": "BG",
-    "BFA": "BF",
-    "BDI": "BI",
-    "CPV": "CV",
-    "KHM": "KH",
-    "CMR": "CM",
-    "CAN": "CA",
-    "CAF": "CF",
-    "TCD": "TD",
-    "CHL": "CL",
-    "CHN": "CN",
-    "COL": "CO",
-    "COM": "KM",
-    "COD": "CD",
-    "COG": "CG",
-    "CRI": "CR",
-    "CIV": "CI",
-    "HRV": "HR",
-    "CUB": "CU",
-    "CYP": "CY",
-    "CZE": "CZ",
-    "DNK": "DK",
-    "DJI": "DJ",
-    "DOM": "DO",
-    "ECU": "EC",
-    "EGY": "EG",
-    "SLV": "SV",
-    "GNQ": "GQ",
-    "ERI": "ER",
-    "EST": "EE",
-    "SWZ": "SZ",
-    "ETH": "ET",
-    "FJI": "FJ",
-    "FIN": "FI",
-    "FRA": "FR",
-    "GAB": "GA",
-    "GMB": "GM",
-    "GEO": "GE",
-    "DEU": "DE",
-    "GHA": "GH",
-    "GRC": "GR",
-    "GTM": "GT",
-    "GIN": "GN",
-    "GNB": "GW",
-    "GUY": "GY",
-    "HTI": "HT",
-    "HND": "HN",
-    "HUN": "HU",
-    "ISL": "IS",
-    "IND": "IN",
-    "IDN": "ID",
-    "IRN": "IR",
-    "IRQ": "IQ",
-    "IRL": "IE",
-    "ISR": "IL",
-    "ITA": "IT",
-    "JAM": "JM",
-    "JPN": "JP",
-    "JOR": "JO",
-    "KAZ": "KZ",
-    "KEN": "KE",
-    "PRK": "KP",
-    "KOR": "KR",
-    "KWT": "KW",
-    "KGZ": "KG",
-    "LAO": "LA",
-    "LVA": "LV",
-    "LBN": "LB",
-    "LSO": "LS",
-    "LBR": "LR",
-    "LBY": "LY",
-    "LIE": "LI",
-    "LTU": "LT",
-    "LUX": "LU",
-    "MDG": "MG",
-    "MWI": "MW",
-    "MYS": "MY",
-    "MDV": "MV",
-    "MLI": "ML",
-    "MLT": "MT",
-    "MRT": "MR",
-    "MUS": "MU",
-    "MEX": "MX",
-    "MDA": "MD",
-    "MNG": "MN",
-    "MNE": "ME",
-    "MAR": "MA",
-    "MOZ": "MZ",
-    "MMR": "MM",
-    "NAM": "NA",
-    "NPL": "NP",
-    "NLD": "NL",
-    "NZL": "NZ",
-    "NIC": "NI",
-    "NER": "NE",
-    "NGA": "NG",
-    "MKD": "MK",
-    "NOR": "NO",
-    "OMN": "OM",
-    "PAK": "PK",
-    "PAN": "PA",
-    "PNG": "PG",
-    "PRY": "PY",
-    "PER": "PE",
-    "PHL": "PH",
-    "POL": "PL",
-    "PRT": "PT",
-    "QAT": "QA",
-    "ROU": "RO",
-    "RUS": "RU",
-    "RWA": "RW",
-    "SAU": "SA",
-    "SEN": "SN",
-    "SRB": "RS",
-    "SLE": "SL",
-    "SGP": "SG",
-    "SVK": "SK",
-    "SVN": "SI",
-    "SOM": "SO",
-    "ZAF": "ZA",
-    "SSD": "SS",
-    "ESP": "ES",
-    "LKA": "LK",
-    "SDN": "SD",
-    "SUR": "SR",
-    "SWE": "SE",
-    "CHE": "CH",
-    "SYR": "SY",
-    "TWN": "TW",
-    "TJK": "TJ",
-    "TZA": "TZ",
-    "THA": "TH",
-    "TGO": "TG",
-    "TTO": "TT",
-    "TUN": "TN",
-    "TUR": "TR",
-    "TKM": "TM",
-    "UGA": "UG",
-    "UKR": "UA",
-    "ARE": "AE",
-    "GBR": "GB",
-    "USA": "US",
-    "URY": "UY",
-    "UZB": "UZ",
-    "VEN": "VE",
-    "VNM": "VN",
-    "YEM": "YE",
-    "ZMB": "ZM",
-    "ZWE": "ZW",
-}
-
-_SECTOR_MAPPING: dict[str, str] = {
+_SECTOR_MAPPING: Final[dict[str, str]] = {
     "aluminium": "24.42",
     "cement": "23.51",
     "chemicals": "20.1",
@@ -205,6 +23,19 @@ _SECTOR_MAPPING: dict[str, str] = {
     "glass": "23.1",
 }
 
+_EMISSION_YEARS: Final[range] = range(2021, 2024 + 1)
+
+_COLUMNS: Final[list[str]] = [
+    "unique_id",
+    "country_code",
+    "parent_company_name",
+    "facility_name",
+    "longitude",
+    "latitude",
+    "nace_code",
+    "tco2",
+]
+
 
 def load_climatetrace(
     connection: DuckDBPyConnection = duckdb.default_connection(),
@@ -217,21 +48,27 @@ def load_climatetrace(
         "lon": "longitude",
         "iso2_country": "country_code",
         "nace_code": "nace_code",
+        "tco2": "tco2",
     }
     emissions = climatetrace.climatetrace.load_emissions(connection=connection)
     ownership = climatetrace.climatetrace.load_ownership(connection=connection)
-    data = emissions.select(
+    annual_emissions = (
+        f"SUM(emissions_quantity) FILTER(gas = 'co2' AND YEAR(start_time) = {year})"
+        for year in _EMISSION_YEARS
+    )
+    data = emissions.aggregate(
         dedent(
-            """source_id,
+            f"""source_id,
             source_name,
             source_type,
             iso3_country,
             sector,
             subsector,
             lat,
-            lon"""
+            lon,
+            [{", ".join(annual_emissions)}] AS tco2"""
         )
-    ).distinct()
+    )
     data = data.select(
         dedent(
             f"""*,
@@ -254,11 +91,7 @@ def load_climatetrace(
         condition="source_id",
         how="left",
     )
-    values = ", ".join(f"('{k}', '{v}')" for k, v in _ISO3_TO_ISO2.items())
-    iso_mapping = connection.sql(
-        f"SELECT * FROM (VALUES {values}) t(iso3_country, iso2_country)"
-    )
-    data = data.join(iso_mapping, condition="iso3_country", how="left")
+    data = map_iso3_to_iso2(data=data, connection=connection)
     return data.select(", ".join(f"{k} AS {v}" for k, v in columns.items()))
 
 
@@ -273,15 +106,26 @@ def load_iep(
         "pointGeometryLon": "longitude",
         "countryCode": "country_code",
         "NACEMainEconomicActivityCode": "nace_code",
+        "tco2": "tco2",
     }
-    data = (
-        iep.facility.facility.load(connection=connection)
-        .select("* REPLACE(NULLIF(nameOfFeature, parentCompanyName) AS nameOfFeature)")
-        .select(
-            ", ".join(f"{k} as {v}" for k, v in columns.items()),
-        )
+    data = iep.facility.facility.load(connection=connection).select(
+        "* REPLACE(NULLIF(nameOfFeature, parentCompanyName) AS nameOfFeature)"
     )
-    return data
+    annual_emissions = (
+        dedent(
+            f"""SUM(totalPollutantQuantityKg) FILTER(
+                medium = 'AIR' AND pollutantCode = 'CO2' AND reportingYear = {year}
+            )/1000"""
+        )
+        for year in _EMISSION_YEARS
+    )
+    emissions = iep.facility.pollutant_release.load(
+        layout="long", connection=connection
+    ).aggregate(f"""Facility_INSPIRE_ID, [{", ".join(annual_emissions)}] AS tco2""")
+    data = data.join(emissions, condition="Facility_INSPIRE_ID", how="left")
+    return data.select(
+        ", ".join(f"{k} as {v}" for k, v in columns.items()),
+    )
 
 
 def load_legal_entity(
@@ -319,27 +163,34 @@ def load(
     load_legal_entity(connection=connection).create("_elf")
 
     def strip_legal_suffixes(view: str) -> DuckDBPyRelation:
-        other_cols = ", ".join(c for c in _COLUMNS if c != "parent_company_name")
-        return connection.sql(
+        columns = ["parent_company_name", "facility_name"]
+        ctes = ",\n".join(
             dedent(
-                f"""WITH words AS (
+                f"""words_{c} AS (
                     SELECT
                         unique_id,
-                        unnest(string_split(parent_company_name, ' ')) AS word,
-                        generate_subscripts(string_split(parent_company_name, ' '), 1) AS pos
+                        unnest(string_split({c}, ' ')) AS word,
+                        generate_subscripts(string_split({c}, ' '), 1) AS pos
                     FROM {view}
                 ),
-                filtered AS (
-                    SELECT unique_id, string_agg(word, ' ' ORDER BY pos) AS parent_company_name
-                    FROM words
+                filtered_{c} AS (
+                    SELECT unique_id, string_agg(word, ' ' ORDER BY pos) AS {c}
+                    FROM words_{c}
                     WHERE regexp_replace(word, '[^a-z0-9]', '', 'gi') NOT IN (SELECT word FROM _elf)
                     GROUP BY unique_id
-                )
+                )"""
+            )
+            for c in columns
+        )
+        joins = "\n".join(f"LEFT JOIN filtered_{c} USING (unique_id)" for c in columns)
+        return connection.sql(
+            dedent(
+                f"""WITH {ctes}
                 SELECT
-                    {other_cols},
-                    filtered.parent_company_name
+                    {", ".join(c for c in _COLUMNS if c not in columns)},
+                    {", ".join(f"filtered_{c}.{c}" for c in columns)}
                 FROM {view}
-                LEFT JOIN filtered USING (unique_id)"""
+                {joins}"""
             )
         )
 

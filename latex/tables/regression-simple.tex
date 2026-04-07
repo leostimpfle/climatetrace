@@ -1,0 +1,37 @@
+\begin{threeparttable}
+\begingroup
+\renewcommand\cellalign{t}
+\renewcommand\arraystretch{1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}l>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+ & \multicolumn{3}{c}{$\operatorname{Emissions}^\text{ct}_{ft}$} & \multicolumn{3}{c}{$\ln\operatorname{Emissions}^\text{ct}_{ft}$} & \multicolumn{3}{c}{$\Delta\operatorname{Emissions}^\text{ct}_{ft}$} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+ & (1) & (2) & (3) & (4) & (5) & (6) & (7) & (8) & (9) \\
+\midrule
+\addlinespace[1ex]
+$\operatorname{Emissions}^\text{iep}_{ft}$ & \makecell{0.942*** \\ (0.027)} & \makecell{1.206*** \\ (0.113)} & \makecell{0.913*** \\ (0.024)} &  &  &  &  &  &  \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+$\ln\operatorname{Emissions}^\text{iep}_{ft}$ &  &  &  & \makecell{0.865*** \\ (0.062)} & \makecell{0.834*** \\ (0.121)} & \makecell{0.887*** \\ (0.071)} &  &  &  \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+$\Delta\operatorname{Emissions}^\text{iep}_{ft}$ &  &  &  &  &  &  & \makecell{0.848*** \\ (0.067)} & \makecell{0.435 \\ (0.270)} & \makecell{0.869*** \\ (0.068)} \\
+\addlinespace[0.5ex]
+\midrule
+\addlinespace[1ex]
+Observations & 3,336 & 1,140 & 2,196 & 2,931 & 1,140 & 1,791 & 2,326 & 799 & 1,527 \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+Clusters & 974 & 332 & 642 & 863 & 332 & 531 & 895 & 308 & 587 \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+$R^2$ & 0.805 & 0.559 & 0.895 & 0.449 & 0.506 & 0.428 & 0.666 & 0.089 & 0.74 \\
+\addlinespace[0.5ex]
+\bottomrule
+\end{tabularx}
+\endgroup
+\noindent\begin{minipage}{\linewidth}\smallskip\footnotesize
+Significance levels: * p < 0.1, ** p < 0.05, *** p < 0.01. Format of coefficient cell: Coefficient   (Std. Error)\end{minipage}
+
+\end{threeparttable}

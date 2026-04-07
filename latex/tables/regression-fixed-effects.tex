@@ -1,0 +1,44 @@
+\begin{threeparttable}
+\begingroup
+\renewcommand\cellalign{t}
+\renewcommand\arraystretch{1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}l>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+ & \multicolumn{3}{c}{$\operatorname{Emissions}^\text{ct}_{ft}$} & \multicolumn{3}{c}{$\ln\operatorname{Emissions}^\text{ct}_{ft}$} & \multicolumn{3}{c}{$\Delta\operatorname{Emissions}^\text{ct}_{ft}$} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+ & (1) & (2) & (3) & (4) & (5) & (6) & (7) & (8) & (9) \\
+\midrule
+\addlinespace[1ex]
+$\operatorname{Emissions}^\text{iep}_{ft}$ & \makecell{0.853*** \\ (0.044)} & \makecell{0.385* \\ (0.196)} & \makecell{0.885*** \\ (0.039)} &  &  &  &  &  &  \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+$\ln\operatorname{Emissions}^\text{iep}_{ft}$ &  &  &  & \makecell{0.490*** \\ (0.100)} & \makecell{-0.040 \\ (0.060)} & \makecell{0.558*** \\ (0.124)} &  &  &  \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+$\Delta\operatorname{Emissions}^\text{iep}_{ft}$ &  &  &  &  &  &  & \makecell{0.853*** \\ (0.083)} & \makecell{0.371 \\ (0.451)} & \makecell{0.872*** \\ (0.085)} \\
+\addlinespace[0.5ex]
+\midrule
+\addlinespace[1ex]
+Facility fixed effects & x & x & x & x & x & x & x & x & x \\
+\addlinespace[0.5ex]
+\midrule
+\addlinespace[1ex]
+Observations & 3,264 & 1,116 & 2,148 & 2,860 & 1,116 & 1,744 & 2,183 & 747 & 1,436 \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+Clusters & 902 & 308 & 594 & 792 & 308 & 484 & 752 & 256 & 496 \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+$R^2$ & 0.992 & 0.99 & 0.993 & 0.98 & 0.978 & 0.982 & 0.727 & 0.246 & 0.785 \\
+\addlinespace[0.5ex]
+\addlinespace[0.5ex]
+Within $R^2$ & 0.728 & 0.106 & 0.804 & 0.274 & 0.000888 & 0.411 & 0.66 & 0.05 & 0.735 \\
+\addlinespace[0.5ex]
+\bottomrule
+\end{tabularx}
+\endgroup
+\noindent\begin{minipage}{\linewidth}\smallskip\footnotesize
+Significance levels: * p < 0.1, ** p < 0.05, *** p < 0.01. Format of coefficient cell: Coefficient   (Std. Error)\end{minipage}
+
+\end{threeparttable}
