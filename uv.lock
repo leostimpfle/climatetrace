@@ -69,7 +69,7 @@ dependencies = [
 requires-dist = [
     { name = "altair", specifier = ">=6.0.0" },
     { name = "duckdb", specifier = ">=1.5.1" },
-    { name = "iep", editable = "../iep" },
+    { name = "iep", git = "https://github.com/leostimpfle/iep?branch=main" },
     { name = "maketables", specifier = ">=0.1.8" },
     { name = "pyarrow", specifier = ">=23.0.1" },
     { name = "pyfixest", specifier = ">=0.50.1" },
@@ -259,19 +259,9 @@ wheels = [
 [[package]]
 name = "iep"
 version = "0.1.0"
-source = { editable = "../iep" }
+source = { git = "https://github.com/leostimpfle/iep?branch=main#c9de42f8a15c10b2addfe0b16caae39d67417194" }
 dependencies = [
     { name = "duckdb" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "duckdb", specifier = ">=1.5.1" }]
-
-[package.metadata.requires-dev]
-development = [
-    { name = "jupyter-console", specifier = ">=6.6.3" },
-    { name = "pytest", specifier = ">=9.0.3" },
-    { name = "splink", specifier = ">=4.0.16" },
 ]
 
 [[package]]
