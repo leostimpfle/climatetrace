@@ -4,7 +4,7 @@ from typing import Final
 
 import altair
 import duckdb
-import iep
+import iep  # ty:ignore[unresolved-import]
 import maketables
 import pyfixest
 
@@ -64,15 +64,20 @@ if __name__ == "__main__":
         )
         .filter("pollutantCode = 'CO2' AND medium = 'AIR'")
         .join(
-            iep.facility.facility.load(connection=connection).select(
-                "lower(Facility_INSPIRE_ID) AS Facility_INSPIRE_ID, nameOfFeature, countryCode"
+            iep.facility.facility.load(connection=connection)
+            .select(
+                "*, MAX(reportingYear) OVER (PARTITION BY Facility_INSPIRE_ID) AS last_reported_year"
+            )
+            .filter("reportingYear = last_reported_year")
+            .select(
+                "Facility_INSPIRE_ID AS Facility_INSPIRE_ID, nameOfFeature, countryCode"
             ),
             condition="Facility_INSPIRE_ID",
             how="left",
         )
         .join(
             links,
-            condition="lower(Facility_INSPIRE_ID) = lower(unique_id_r)",
+            condition="Facility_INSPIRE_ID = unique_id_r",
             how="inner",
         )
         .aggregate(

@@ -4,7 +4,7 @@ import splink.comparison_level_library as cll
 import splink.comparison_library as cl
 from duckdb import DuckDBPyConnection
 
-from .data import load
+from climatetrace.link.data import load
 
 
 def link(connection: DuckDBPyConnection = duckdb.default_connection()) -> splink.Linker:
@@ -62,7 +62,7 @@ def link(connection: DuckDBPyConnection = duckdb.default_connection()) -> splink
                     ).configure(is_null_level=True),
                     *(
                         cll.CustomLevel(
-                            label_for_charts=f"<= {order}",
+                            label_for_charts=f"Average difference <= {order:.0%}",
                             sql_condition=f"list_avg(list_transform(list_zip(tco2_l, tco2_r), x -> (x[1] - x[2])/GREATEST(x[1], x[2]))) < {order}",
                         )
                         for order in [0.25, 0.5]

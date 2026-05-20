@@ -5,9 +5,9 @@ from typing import Final
 import duckdb
 import iep  # ty:ignore[unresolved-import]
 from duckdb import DuckDBPyConnection, DuckDBPyRelation
-from utils import map_iso3_to_iso2
 
 import climatetrace
+from climatetrace.utils import map_iso3_to_iso2
 
 _SECTOR_MAPPING: Final[dict[str, str]] = {
     "aluminium": "24.42",
@@ -108,8 +108,22 @@ def load_iep(
         "NACEMainEconomicActivityCode": "nace_code",
         "tco2": "tco2",
     }
-    data = iep.facility.facility.load(connection=connection).select(
-        "* REPLACE(NULLIF(nameOfFeature, parentCompanyName) AS nameOfFeature)"
+    data = (
+        iep.facility.facility.load(connection=connection)
+        .select(
+            """* REPLACE(NULLIF(nameOfFeature, parentCompanyName) AS nameOfFeature),
+            MAX(reportingYear) OVER (PARTITION BY Facility_INSPIRE_ID) AS last_year_reported
+            """
+        )
+        .filter("reportingYear = last_year_reported")
+    )
+    function = iep.facility.function.load(connection=connection)
+    data = data.join(
+        function.aggregate(
+            "Facility_INSPIRE_ID, MIN(NACEMainEconomicActivityCode) AS NACEMainEconomicActivityCode"
+        ),
+        condition="Facility_INSPIRE_ID",
+        how="left",
     )
     annual_emissions = (
         dedent(
@@ -195,6 +209,6 @@ def load(
         )
 
     return {
-        "climatetrace": strip_legal_suffixes("_ct"),
-        "iep": strip_legal_suffixes("_iep"),
+        "left_climatetrace": strip_legal_suffixes("_ct"),
+        "right_iep": strip_legal_suffixes("_iep"),
     }

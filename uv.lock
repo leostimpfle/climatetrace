@@ -267,6 +267,13 @@ dependencies = [
 [package.metadata]
 requires-dist = [{ name = "duckdb", specifier = ">=1.5.1" }]
 
+[package.metadata.requires-dev]
+development = [
+    { name = "jupyter-console", specifier = ">=6.6.3" },
+    { name = "pytest", specifier = ">=9.0.3" },
+    { name = "splink", specifier = ">=4.0.16" },
+]
+
 [[package]]
 name = "igraph"
 version = "1.0.0"

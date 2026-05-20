@@ -8,7 +8,7 @@ if __name__ == "__main__":
     connection = duckdb.connect()
     linker = link(connection=connection)
     prediction = linker.inference.predict(
-        threshold_match_probability=0.25,
+        threshold_match_probability=0.25
     ).as_duckdbpyrelation()
     prediction.query(
         virtual_table_name=prediction.alias,
@@ -30,12 +30,10 @@ if __name__ == "__main__":
             ORDER BY unique_id_l, match_weight DESC"""
         ),
     ).to_csv("links.csv")
-    linker.visualisations.m_u_parameters_chart().save(
-        r"/Users/leonardstimpfle/Downloads/ps.html"
-    )
-    linker.visualisations.match_weights_chart().save(
-        r"/Users/leonardstimpfle/Downloads/ct.html"
-    )
+    parameters = linker.visualisations.m_u_parameters_chart()
+    parameters.save("parameter-estimates.html")  # ty:ignore[unresolved-attribute]
+    match_weights = linker.visualisations.match_weights_chart()
+    match_weights.save("match-weights.html")  # ty:ignore[unresolved-attribute]
 
     # %%
     # tmp = (

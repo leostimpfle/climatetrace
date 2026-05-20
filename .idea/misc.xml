@@ -4,13 +4,4 @@
     <option name="sdkName" value="uv (climatetrace)" />
   </component>
   <component name="ProjectRootManager" version="2" project-jdk-name="uv (climatetrace)" project-jdk-type="Python SDK" />
-  <component name="RuffConfiguration">
-    <option name="enabled" value="true" />
-    <option name="executableDiscoveryMode" value="PATH" />
-  </component>
-  <component name="TyConfiguration">
-    <option name="enabled" value="true" />
-    <option name="executableDiscoveryMode" value="PATH" />
-    <option name="inlayHints" value="false" />
-  </component>
 </project>
