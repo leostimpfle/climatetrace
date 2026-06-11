@@ -134,7 +134,7 @@ def load_iep(
         for year in _EMISSION_YEARS
     )
     emissions = iep.facility.pollutant_release.load(
-        layout="long", connection=connection
+        deduplicate=False, sanitise=False, connection=connection
     ).aggregate(f"""Facility_INSPIRE_ID, [{", ".join(annual_emissions)}] AS tco2""")
     data = data.join(emissions, condition="Facility_INSPIRE_ID", how="left")
     return data.select(

@@ -60,7 +60,7 @@ if __name__ == "__main__":
     )
     (
         iep.facility.pollutant_release.load(
-            layout="long", sanitise=False, deduplicate=False, connection=connection
+            sanitise=False, deduplicate=False, connection=connection
         )
         .filter("pollutantCode = 'CO2' AND medium = 'AIR'")
         .join(
