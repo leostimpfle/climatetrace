@@ -14,7 +14,7 @@ from climatetrace.utils import map_iso3_to_iso2
 OUTPUT: Final[Path] = Path(__file__).parents[1] / "latex"
 SECTORS: Final[tuple[str, ...]] = (
     "electricity-generation",
-    "aluminium",
+    "aluminum",
     "cement",
     "glass",
     "iron-and-steel",
@@ -41,8 +41,17 @@ _WIDTH: Final[int] = 600
 _HEIGHT: Final[int] = 600
 
 if __name__ == "__main__":
-    connection = duckdb.connect()
+    db_path = "linked_data.duckdb"
+    print(f"Creating database at: {db_path}")
+
+    connection = duckdb.connect(str(db_path))
+
+    # Load links.csv
+    print("Loading links.csv...")
     links = connection.read_csv("links.csv")
+
+    # Load Climate Trace data
+    print("Loading Climate Trace data...")
     (
         climatetrace.climatetrace.load_emissions(connection=connection)
         # Exclude facilities whose Climate Trace data comes from E-PRTR/IEP
@@ -55,9 +64,15 @@ if __name__ == "__main__":
         )
         .create("climatetrace")
     )
+
+    # Map ISO3 to ISO2
+    print("Mapping country codes...")
     data_climatetrace = map_iso3_to_iso2(
         data=connection.table("climatetrace"), connection=connection
     )
+
+    # Load IEP data
+    print("Loading IEP data...")
     (
         iep.facility.pollutant_release.load(
             sanitise=False, deduplicate=False, connection=connection
@@ -85,7 +100,12 @@ if __name__ == "__main__":
         )
         .create("iep")
     )
+
+    # Filter IEP data (remove GB and NO)
     data_iep = connection.table("iep").filter("country_code NOT IN ('GB', 'NO')")
+
+    # Create match view
+    print("Creating match view...")
     data_climatetrace.join(
         data_iep.select("country_code").distinct(),
         condition="iso2_country = country_code",
@@ -103,11 +123,11 @@ if __name__ == "__main__":
                     unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND tco2_r > 0)
                 ) AS "Matched",
                 COUNT(
-                    DISTINCT unique_id_r 
+                    DISTINCT unique_id_r
                 ) FILTER (
                     unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND tco2_r > 0)
                 )/ COUNT(
-                    DISTINCT unique_id_l 
+                    DISTINCT unique_id_l
                 ) FILTER (tco2_l > 0) AS "Matched facilities",
                 COALESCE(SUM(tco2_l) FILTER(unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND tco2_r > 0)), 0) / SUM(tco2_l) AS "Matched emissions"
             FROM _match

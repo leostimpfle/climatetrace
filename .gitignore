@@ -1,5 +1,6 @@
 __pycache__
 input/climatetrace
+scripts/linked_data.duckdb
 .DS_Store
 *.pdf
 *.aux

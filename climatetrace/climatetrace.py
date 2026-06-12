@@ -5,7 +5,7 @@ import duckdb
 from duckdb import DuckDBPyConnection, DuckDBPyRelation
 
 _INPUT: Final[Path] = Path(__file__).parents[1] / "input" / "climatetrace"
-_VERSION: Final[str] = "v5_5_0"
+_VERSION: Final[str] = "v5_6_0"
 
 
 def load_ownership(
