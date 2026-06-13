@@ -3,6 +3,7 @@ from textwrap import dedent
 import duckdb
 
 from climatetrace.link.linker import link
+from climatetrace.utils import HEIGHT, OUTPUT, WIDTH
 
 if __name__ == "__main__":
     connection = duckdb.connect()
@@ -31,9 +32,9 @@ if __name__ == "__main__":
         ),
     ).to_csv("links.csv")
     parameters = linker.visualisations.m_u_parameters_chart()
-    parameters.save("parameter-estimates.html")  # ty:ignore[unresolved-attribute]
+    parameters.save(OUTPUT / "figures" / "link-parameter-estimates.pdf")  # ty:ignore[unresolved-attribute]
     match_weights = linker.visualisations.match_weights_chart()
-    match_weights.save("match-weights.html")  # ty:ignore[unresolved-attribute]
+    match_weights.save(OUTPUT / "figures" / "link-match-weights.pdf")  # ty:ignore[unresolved-attribute]
 
     # %%
     # tmp = (
