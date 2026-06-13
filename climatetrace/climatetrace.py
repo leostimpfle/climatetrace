@@ -11,14 +11,17 @@ _VERSION: Final[str] = "v5_6_0"
 def load_ownership(
     connection: DuckDBPyConnection = duckdb.default_connection(),
 ) -> DuckDBPyRelation:
-    path = Path(_INPUT, "*", "DATA", f"*emissions_sources_ownership_{_VERSION}.csv")
+    file_name = f"*emissions_sources_ownership_{_VERSION}.csv"
+    path = Path(_INPUT, "*", "*", "DATA", file_name)
     return connection.read_csv(path)
 
 
 def load_emissions(
     connection: DuckDBPyConnection = duckdb.default_connection(),
 ) -> DuckDBPyRelation:
+    file_name = f"*emissions_sources_{_VERSION}.csv"
+    path = Path(_INPUT, "*", "*", "DATA", file_name)
     return connection.read_csv(
-        Path(_INPUT, "*", "DATA", f"*emissions_sources_{_VERSION}.csv"),
+        path,
         dtype={"other1": "VARCHAR", "other2": "VARCHAR", "other3": "VARCHAR"},
     )

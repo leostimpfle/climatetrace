@@ -1,3 +1,6 @@
+from pathlib import Path
+from typing import Final
+
 from duckdb import DuckDBPyConnection, DuckDBPyRelation
 
 _ISO3_TO_ISO2 = {
@@ -186,3 +189,8 @@ def map_iso3_to_iso2(
         f"SELECT * FROM (VALUES {values}) t({iso3_column}, iso2_country)"
     )
     return data.join(iso_mapping, condition="iso3_country", how="left")
+
+
+WIDTH: Final[int] = 600
+HEIGHT: Final[int] = 600
+OUTPUT: Final[Path] = Path(__file__).parents[1] / "output"

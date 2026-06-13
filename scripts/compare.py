@@ -1,4 +1,3 @@
-from pathlib import Path
 from textwrap import dedent
 from typing import Final
 
@@ -9,9 +8,8 @@ import maketables
 import pyfixest
 
 import climatetrace
-from climatetrace.utils import map_iso3_to_iso2
+from climatetrace.utils import OUTPUT, WIDTH, map_iso3_to_iso2
 
-OUTPUT: Final[Path] = Path(__file__).parents[1] / "latex"
 SECTORS: Final[tuple[str, ...]] = (
     "electricity-generation",
     "aluminum",
@@ -37,8 +35,6 @@ _LABELS: Final[dict[str, str]] = {
     f"C(subsector, contr.treatment('electricity-generation'))[T.{s}]": rf"$1_f^\text{{{s}}}$"
     for s in SECTORS
 }
-_WIDTH: Final[int] = 600
-_HEIGHT: Final[int] = 600
 
 if __name__ == "__main__":
     db_path = "linked_data.duckdb"
@@ -203,8 +199,8 @@ if __name__ == "__main__":
         )
         + diagonal(data_full)
     ).configure_legend(orient="top", direction="horizontal").properties(
-        height=_WIDTH, width=_WIDTH
-    ).save(OUTPUT / "figures" / "scatter-full.pdf")
+        height=WIDTH, width=WIDTH
+    ).save(OUTPUT / "figures" / "compare-scatter-full.pdf")
 
     data_industry = connection.table("data").filter(
         f"sector = 'Manufacturing' AND subsector IN {SECTORS} AND tco2_r > 1e5 and tco2_l > 1e5"
@@ -237,10 +233,10 @@ if __name__ == "__main__":
         )
         + diagonal(data_industry)
     ).configure_legend(orient="top", direction="horizontal").properties(
-        height=_WIDTH, width=_WIDTH
-    ).save(OUTPUT / "figures" / "scatter-manufacturing.pdf")
+        height=WIDTH, width=WIDTH
+    ).save(OUTPUT / "figures" / "compare-scatter-manufacturing.pdf")
 
-    # %%
+    # %% regressions
     sample = (
         connection.table("data")
         .select(
