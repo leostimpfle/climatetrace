@@ -10,7 +10,7 @@ import climatetrace
 from climatetrace.utils import map_iso3_to_iso2
 
 _SECTOR_MAPPING: Final[dict[str, str]] = {
-    "aluminium": "24.42",
+    "aluminum": "24.42",
     "cement": "23.51",
     "chemicals": "20.1",
     "electricity-generation": "35.11",
