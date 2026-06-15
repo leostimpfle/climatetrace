@@ -7,7 +7,7 @@ from urllib.request import urlopen
 # https://zenodo.org/records/20414751
 _ZENODO_RECORD: Final[int] = 20414751  # 5_6_0
 _SECTORS: Final[tuple[str, ...]] = ("power", "manufacturing")
-_GASES: Final[tuple[str, ...]] = ("co2",)
+_GASES: Final[tuple[str, ...]] = ("co2", "nox")
 _OUTPUT: Final[Path] = Path(__file__).parents[1] / "input" / "climatetrace"
 
 

@@ -23,12 +23,12 @@ SECTORS: Final[tuple[str, ...]] = (
 )
 
 _LABELS: Final[dict[str, str]] = {
-    "tco2_l": r"$\operatorname{Emissions}^\text{ct}_{ft}$",
-    "d_tco2_l": r"$\Delta\operatorname{Emissions}^\text{ct}_{ft}$",
-    "tco2_r": r"$\operatorname{Emissions}^\text{iep}_{ft}$",
-    "d_tco2_r": r"$\Delta\operatorname{Emissions}^\text{iep}_{ft}$",
-    "log(tco2_l)": r"$\ln\operatorname{Emissions}^\text{ct}_{ft}$",
-    "log(tco2_r)": r"$\ln\operatorname{Emissions}^\text{iep}_{ft}$",
+    "emissions_l": r"$\operatorname{Emissions}^\text{ct}_{ft}$",
+    "d_emissions_l": r"$\Delta\operatorname{Emissions}^\text{ct}_{ft}$",
+    "emissions_r": r"$\operatorname{Emissions}^\text{iep}_{ft}$",
+    "d_emissions_r": r"$\Delta\operatorname{Emissions}^\text{iep}_{ft}$",
+    "log(emissions_l)": r"$\ln\operatorname{Emissions}^\text{ct}_{ft}$",
+    "log(emissions_r)": r"$\ln\operatorname{Emissions}^\text{iep}_{ft}$",
     "C(sector, contr.treatment('Power'))[T.Manufacturing]": r"$1_f^\text{Manufacturing}$",
     "unique_id_l": r"Facility fixed effects",
 } | {
@@ -37,10 +37,7 @@ _LABELS: Final[dict[str, str]] = {
 }
 
 if __name__ == "__main__":
-    db_path = "linked_data.duckdb"
-    print(f"Creating database at: {db_path}")
-
-    connection = duckdb.connect(str(db_path))
+    connection = duckdb.connect()
 
     # Load links.csv
     print("Loading links.csv...")
@@ -54,9 +51,17 @@ if __name__ == "__main__":
         # .filter("NOT starts_with(native_source_id, 'eprtr')")
         .filter(f"subsector IN {SECTORS}")
         .join(links, condition="source_id = unique_id_l", how="left")
-        .filter("gas = 'co2'")
+        .filter(f"gas IN ('co2', 'nox')")
         .aggregate(
-            "source_id AS unique_id_l, unique_id_r, iso3_country, source_name AS source_name_l, subsector, YEAR(start_time) AS year, SUM(emissions_quantity) AS tco2_l"
+            """source_id AS unique_id_l,
+            unique_id_r,
+            iso3_country,
+            source_name AS source_name_l,
+            subsector,
+            gas,
+            YEAR(start_time) AS year,
+            SUM(emissions_quantity) AS emissions_l
+            """
         )
         .create("climatetrace")
     )
@@ -73,7 +78,7 @@ if __name__ == "__main__":
         iep.facility.pollutant_release.load(
             sanitise=False, deduplicate=False, connection=connection
         )
-        .filter("pollutantCode = 'CO2' AND medium = 'AIR'")
+        .filter("pollutantCode IN ('CO2', 'NOX') AND medium = 'AIR'")
         .join(
             iep.facility.facility.load(connection=connection)
             .select(
@@ -92,7 +97,14 @@ if __name__ == "__main__":
             how="inner",
         )
         .aggregate(
-            "unique_id_l, unique_id_r, countryCode AS country_code, nameOfFeature AS source_name_r, reportingYear AS year, SUM(totalPollutantQuantityKg)/1000 AS tco2_r"
+            """unique_id_l,
+            unique_id_r,
+            countryCode AS country_code,
+            nameOfFeature AS source_name_r,
+            reportingYear AS year,
+            lower(pollutantCode) AS gas,
+            SUM(totalPollutantQuantityKg)/1000 AS emissions_r 
+            """
         )
         .create("iep")
     )
@@ -112,21 +124,25 @@ if __name__ == "__main__":
             """SELECT
                 COALESCE(subsector, 'Total') AS "Climate Trace Subsector",
                 COUNT(DISTINCT unique_id_l) FILTER (
-                    tco2_l > 0.0
+                    emissions_l > 0.0
                 ) AS Total,
                 --COUNT(DISTINCT unique_id_r) AS Matched,
                 COUNT(DISTINCT unique_id_r) FILTER (
-                    unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND tco2_r > 0)
+                    unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND emissions_r > 0)
                 ) AS "Matched",
                 COUNT(
                     DISTINCT unique_id_r
                 ) FILTER (
-                    unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND tco2_r > 0)
+                    unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND emissions_r > 0)
                 )/ COUNT(
                     DISTINCT unique_id_l
-                ) FILTER (tco2_l > 0) AS "Matched facilities",
-                COALESCE(SUM(tco2_l) FILTER(unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND tco2_r > 0)), 0) / SUM(tco2_l) AS "Matched emissions"
+                ) FILTER (emissions_l > 0) AS "Matched facilities",
+                COALESCE(
+                    SUM(emissions_l) FILTER(unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND emissions_r > 0)),
+                    0
+                ) / SUM(emissions_l) AS "Matched emissions"
             FROM _match
+            WHERE gas = 'co2'
             GROUP BY ROLLUP(subsector)
             ORDER BY GROUPING(subsector), subsector"""
         )
@@ -144,7 +160,7 @@ if __name__ == "__main__":
         column_format="lccccc",
     )
     data_climatetrace.join(
-        data_iep, condition="year, unique_id_l, unique_id_r", how="left"
+        data_iep, condition="year, unique_id_l, unique_id_r, gas", how="left"
     ).select(
         "*, CASE WHEN subsector = 'electricity-generation' THEN 'Power' ELSE 'Manufacturing' END AS sector"
     ).create("data")
@@ -154,10 +170,10 @@ if __name__ == "__main__":
         return (
             altair.Chart(data)
             .transform_aggregate(
-                x_min="min(tco2_r)",
-                x_max="max(tco2_r)",
-                y_min="min(tco2_l)",
-                y_max="max(tco2_l)",
+                x_min="min(emissions_r)",
+                x_max="max(emissions_r)",
+                y_min="min(emissions_l)",
+                y_max="max(emissions_l)",
             )
             .transform_calculate(
                 lo="min(datum.x_min, datum.y_min)",
@@ -169,19 +185,19 @@ if __name__ == "__main__":
         )
 
     data_full = connection.table("data").filter(
-        f"subsector IN {SECTORS} AND tco2_r > 1e5 and tco2_l > 1e5"
+        f"subsector IN {SECTORS} AND emissions_r > 1e5 and emissions_l > 1e5"
     )
     (
         altair.Chart(data_full)
         .mark_point()
         .encode(
             x=altair.X(
-                "tco2_r:Q",
+                "emissions_r:Q",
                 axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
                 scale=altair.Scale(type="log", nice=False),
             ),
             y=altair.Y(
-                "tco2_l:Q",
+                "emissions_l:Q",
                 axis=altair.Axis(title="Climate Trace", format="~s"),
                 scale=altair.Scale(type="log", nice=False),
             ),
@@ -194,8 +210,10 @@ if __name__ == "__main__":
                 "source_name_l",
                 "source_name_r",
                 "subsector",
-                altair.Tooltip("tco2_r:Q", title="tCO2 (IEP)", format=".2~s"),
-                altair.Tooltip("tco2_l:Q", title="tCO2 (Climate Trace)", format=".2~s"),
+                altair.Tooltip("emissions_r:Q", title="tCO2 (IEP)", format=".2~s"),
+                altair.Tooltip(
+                    "emissions_l:Q", title="tCO2 (Climate Trace)", format=".2~s"
+                ),
             ],
         )
         + diagonal(data_full)
@@ -204,19 +222,19 @@ if __name__ == "__main__":
     ).save(OUTPUT / "figures" / "compare-scatter-full.pdf")
 
     data_industry = connection.table("data").filter(
-        f"sector = 'Manufacturing' AND subsector IN {SECTORS} AND tco2_r > 1e5 and tco2_l > 1e5"
+        f"sector = 'Manufacturing' AND subsector IN {SECTORS} AND emissions_r > 1e5 and emissions_l > 1e5"
     )
     (
         altair.Chart(data_industry)
         .mark_point()
         .encode(
             x=altair.X(
-                "tco2_r:Q",
+                "emissions_r:Q",
                 axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
                 scale=altair.Scale(type="log", nice=False),
             ),
             y=altair.Y(
-                "tco2_l:Q",
+                "emissions_l:Q",
                 axis=altair.Axis(title="Climate Trace", format="~s"),
                 scale=altair.Scale(type="log", nice=False),
             ),
@@ -229,8 +247,10 @@ if __name__ == "__main__":
                 "source_name_l",
                 "source_name_r",
                 "subsector",
-                altair.Tooltip("tco2_r:Q", title="tCO2 (IEP)", format=".2~s"),
-                altair.Tooltip("tco2_l:Q", title="tCO2 (Climate Trace)", format=".2~s"),
+                altair.Tooltip("emissions_r:Q", title="tCO2 (IEP)", format=".2~s"),
+                altair.Tooltip(
+                    "emissions_l:Q", title="tCO2 (Climate Trace)", format=".2~s"
+                ),
             ],
         )
         + diagonal(data_industry)
@@ -241,11 +261,12 @@ if __name__ == "__main__":
     # %% regressions
     sample = (
         connection.table("data")
+        .filter("gas = 'co2'")
         .select(
             dedent(
                 """*,
-                tco2_l - LAG(tco2_l, 1) OVER (PARTITION BY unique_id_l ORDER BY year) AS d_tco2_l,
-                tco2_r - LAG(tco2_r, 1) OVER (PARTITION BY unique_id_l ORDER BY year) AS d_tco2_r
+                emissions_l - LAG(emissions_l, 1) OVER (PARTITION BY unique_id_l ORDER BY year) AS d_emissions_l,
+                emissions_r - LAG(emissions_r, 1) OVER (PARTITION BY unique_id_l ORDER BY year) AS d_emissions_r
                 """
             )
         )
@@ -254,19 +275,19 @@ if __name__ == "__main__":
     )
     fits_linear = pyfixest.feols(
         data=sample,
-        fml="tco2_l ~ tco2_r",
+        fml="emissions_l ~ emissions_r",
         fsplit="sector",
         vcov={"CRV1": "unique_id_l"},
     )
     fits_log = pyfixest.feols(
         data=sample,
-        fml="log(tco2_l) ~ log(tco2_r)",
+        fml="log(emissions_l) ~ log(emissions_r)",
         fsplit="sector",
         vcov={"CRV1": "unique_id_l"},
     )
     fits_fd = pyfixest.feols(
         data=sample,
-        fml="d_tco2_l ~ d_tco2_r",
+        fml="d_emissions_l ~ d_emissions_r",
         fsplit="sector",
         vcov={"CRV1": "unique_id_l"},
     )
@@ -284,19 +305,19 @@ if __name__ == "__main__":
 
     fits_linear = pyfixest.feols(
         data=sample,
-        fml="tco2_l ~ tco2_r | unique_id_l",
+        fml="emissions_l ~ emissions_r | unique_id_l",
         fsplit="sector",
         vcov={"CRV1": "unique_id_l"},
     )
     fits_log = pyfixest.feols(
         data=sample,
-        fml="log(tco2_l) ~ log(tco2_r) | unique_id_l",
+        fml="log(emissions_l) ~ log(emissions_r) | unique_id_l",
         fsplit="sector",
         vcov={"CRV1": "unique_id_l"},
     )
     fits_fd = pyfixest.feols(
         data=sample,
-        fml="d_tco2_l ~ d_tco2_r | unique_id_l",
+        fml="d_emissions_l ~ d_emissions_r | unique_id_l",
         fsplit="sector",
         vcov={"CRV1": "unique_id_l"},
     )
