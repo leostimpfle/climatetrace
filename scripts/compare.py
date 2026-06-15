@@ -186,6 +186,7 @@ if __name__ == "__main__":
                 scale=altair.Scale(type="log", nice=False),
             ),
             color=altair.Color("sector:N", title="Sector"),
+            shape=altair.Shape("sector:N", title="Sector"),
             tooltip=[
                 "year",
                 "unique_id_l",
@@ -220,6 +221,7 @@ if __name__ == "__main__":
                 scale=altair.Scale(type="log", nice=False),
             ),
             color=altair.Color("subsector:N", title="Subsector"),
+            shape=altair.Shape("subsector:N", title="Subsector"),
             tooltip=[
                 "year",
                 "unique_id_l",
