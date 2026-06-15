@@ -14,8 +14,8 @@ def link(
     connection: DuckDBPyConnection = duckdb.default_connection(),
     decimals: int | None = 10,
     path: Path | None = None,
-    seed: int = 0,
-    max_iterations: int = 200,
+    seed: int = 123,
+    max_iterations: int = 50,
 ) -> splink.Linker:
     data = load(connection=connection)
     settings = splink.SettingsCreator(

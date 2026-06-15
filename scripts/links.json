@@ -1,0 +1,280 @@
+{
+    "link_type": "link_only",
+    "probability_two_random_records_match": 4.439e-07,
+    "retain_matching_columns": true,
+    "retain_intermediate_calculation_columns": false,
+    "additional_columns_to_retain": [],
+    "sql_dialect": "duckdb",
+    "em_convergence": 0.0001,
+    "max_iterations": 50,
+    "bayes_factor_column_prefix": "bf_",
+    "term_frequency_adjustment_column_prefix": "tf_",
+    "comparison_vector_value_column_prefix": "gamma_",
+    "unique_id_column_name": "unique_id",
+    "source_dataset_column_name": "source_dataset",
+    "blocking_rules_to_generate_predictions": [
+        {
+            "blocking_rule": "l.\"country_code\" = r.\"country_code\"",
+            "sql_dialect": "duckdb"
+        }
+    ],
+    "comparisons": [
+        {
+            "output_column_name": "facility_name",
+            "comparison_levels": [
+                {
+                    "sql_condition": "\"facility_name_l\" IS NULL OR \"facility_name_r\" IS NULL",
+                    "label_for_charts": "facility_name is NULL",
+                    "fix_m_probability": false,
+                    "fix_u_probability": false,
+                    "is_null_level": true
+                },
+                {
+                    "sql_condition": "contains(facility_name_l, facility_name_r) OR contains(facility_name_r, facility_name_l)",
+                    "label_for_charts": "contains(facility_name_l, facility_name_r) OR contains(facility_name_r, facility_name_l)",
+                    "m_probability": 0.0818787528,
+                    "u_probability": 5.73536e-05,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "jaro_winkler_similarity(\"facility_name_l\", \"facility_name_r\") >= 0.9",
+                    "label_for_charts": "Jaro-Winkler distance of facility_name >= 0.9",
+                    "m_probability": 0.0058106985,
+                    "u_probability": 2.5073e-06,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "jaro_winkler_similarity(\"facility_name_l\", \"facility_name_r\") >= 0.8",
+                    "label_for_charts": "Jaro-Winkler distance of facility_name >= 0.8",
+                    "m_probability": 0.0446125519,
+                    "u_probability": 8.60826e-05,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "ELSE",
+                    "label_for_charts": "All other comparisons",
+                    "m_probability": 0.8676979968,
+                    "u_probability": 0.9998540565,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                }
+            ],
+            "comparison_description": "CustomComparison"
+        },
+        {
+            "output_column_name": "parent_company_name",
+            "comparison_levels": [
+                {
+                    "sql_condition": "\"parent_company_name_l\" IS NULL OR \"parent_company_name_r\" IS NULL",
+                    "label_for_charts": "parent_company_name is NULL",
+                    "fix_m_probability": false,
+                    "fix_u_probability": false,
+                    "is_null_level": true
+                },
+                {
+                    "sql_condition": "\"parent_company_name_l\" = \"parent_company_name_r\"",
+                    "label_for_charts": "Exact match on parent_company_name",
+                    "m_probability": 0.0939347348,
+                    "u_probability": 8.5374e-06,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "jaro_winkler_similarity(\"parent_company_name_l\", \"parent_company_name_r\") >= 0.95",
+                    "label_for_charts": "Jaro-Winkler distance of parent_company_name >= 0.95",
+                    "m_probability": 0.020422006,
+                    "u_probability": 5.4329e-06,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "jaro_winkler_similarity(\"parent_company_name_l\", \"parent_company_name_r\") >= 0.8",
+                    "label_for_charts": "Jaro-Winkler distance of parent_company_name >= 0.8",
+                    "m_probability": 0.1408113264,
+                    "u_probability": 0.0001889869,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "ELSE",
+                    "label_for_charts": "All other comparisons",
+                    "m_probability": 0.7396009611,
+                    "u_probability": 0.9997970428,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                }
+            ],
+            "comparison_description": "JaroWinklerAtThresholds"
+        },
+        {
+            "output_column_name": "latitude_longitude",
+            "comparison_levels": [
+                {
+                    "sql_condition": "(\"latitude_l\" IS NULL OR \"latitude_r\" IS NULL) OR (\"longitude_l\" IS NULL OR \"longitude_r\" IS NULL)",
+                    "label_for_charts": "(latitude is NULL) OR (longitude is NULL)",
+                    "fix_m_probability": false,
+                    "fix_u_probability": false,
+                    "is_null_level": true
+                },
+                {
+                    "sql_condition": "\n        cast(\n            acos(\n                \n        case\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) > 1 then 1\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) < -1 then -1\n            else (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    )\n        end\n    \n            ) * 6371\n            as float\n        )\n     <= 0.5",
+                    "label_for_charts": "Distance less than 0.5km",
+                    "m_probability": 0.1270563059,
+                    "u_probability": 1.4354e-06,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "\n        cast(\n            acos(\n                \n        case\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) > 1 then 1\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) < -1 then -1\n            else (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    )\n        end\n    \n            ) * 6371\n            as float\n        )\n     <= 1",
+                    "label_for_charts": "Distance less than 1km",
+                    "m_probability": 0.0258327336,
+                    "u_probability": 1.5379e-06,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "\n        cast(\n            acos(\n                \n        case\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) > 1 then 1\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) < -1 then -1\n            else (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    )\n        end\n    \n            ) * 6371\n            as float\n        )\n     <= 2.5",
+                    "label_for_charts": "Distance less than 2.5km",
+                    "m_probability": 0.0258319194,
+                    "u_probability": 3.8961e-06,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "\n        cast(\n            acos(\n                \n        case\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) > 1 then 1\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) < -1 then -1\n            else (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    )\n        end\n    \n            ) * 6371\n            as float\n        )\n     <= 5",
+                    "label_for_charts": "Distance less than 5km",
+                    "m_probability": 0.0298210019,
+                    "u_probability": 6.1517e-06,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "\n        cast(\n            acos(\n                \n        case\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) > 1 then 1\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) < -1 then -1\n            else (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    )\n        end\n    \n            ) * 6371\n            as float\n        )\n     <= 10",
+                    "label_for_charts": "Distance less than 10km",
+                    "m_probability": 0.0145631133,
+                    "u_probability": 1.47641e-05,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "\n        cast(\n            acos(\n                \n        case\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) > 1 then 1\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) < -1 then -1\n            else (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    )\n        end\n    \n            ) * 6371\n            as float\n        )\n     <= 25",
+                    "label_for_charts": "Distance less than 25km",
+                    "m_probability": 0.0180957362,
+                    "u_probability": 8.34582e-05,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "\n        cast(\n            acos(\n                \n        case\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) > 1 then 1\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) < -1 then -1\n            else (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    )\n        end\n    \n            ) * 6371\n            as float\n        )\n     <= 50",
+                    "label_for_charts": "Distance less than 50km",
+                    "m_probability": 0.0377320069,
+                    "u_probability": 0.0002470938,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "\n        cast(\n            acos(\n                \n        case\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) > 1 then 1\n            when (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    ) < -1 then -1\n            else (\n        sin( radians(\"latitude_l\") ) * sin( radians(\"latitude_r\") ) +\n        cos( radians(\"latitude_l\") ) * cos( radians(\"latitude_r\") )\n            * cos( radians(\"longitude_r\" - \"longitude_l\") )\n    )\n        end\n    \n            ) * 6371\n            as float\n        )\n     <= 100",
+                    "label_for_charts": "Distance less than 100km",
+                    "m_probability": 0.1000721761,
+                    "u_probability": 0.0007849587,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "ELSE",
+                    "label_for_charts": "All other comparisons",
+                    "m_probability": 0.5014661284,
+                    "u_probability": 0.998856704,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                }
+            ],
+            "comparison_description": "DistanceInKMAtThresholds"
+        },
+        {
+            "output_column_name": "nace_code",
+            "comparison_levels": [
+                {
+                    "sql_condition": "\"nace_code_l\" IS NULL OR \"nace_code_r\" IS NULL",
+                    "label_for_charts": "nace_code is NULL",
+                    "fix_m_probability": false,
+                    "fix_u_probability": false,
+                    "is_null_level": true
+                },
+                {
+                    "sql_condition": "\"nace_code_l\" = \"nace_code_r\"",
+                    "label_for_charts": "Exact match on nace_code",
+                    "m_probability": 0.322530668,
+                    "u_probability": 0.0121188043,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "nace_code_l[:4] = nace_code_r[:4]",
+                    "label_for_charts": "NACE 3-digit",
+                    "m_probability": 0.0847241723,
+                    "u_probability": 0.0024463457,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "nace_code_l[:2] = nace_code_r[:2]",
+                    "label_for_charts": "NACE 2-digit",
+                    "m_probability": 0.1587414931,
+                    "u_probability": 0.0227814016,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "ELSE",
+                    "label_for_charts": "All other comparisons",
+                    "m_probability": 0.2608248658,
+                    "u_probability": 0.9626534484,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                }
+            ],
+            "comparison_description": "CustomComparison"
+        },
+        {
+            "output_column_name": "emissions",
+            "comparison_levels": [
+                {
+                    "sql_condition": "list_count(tco2_l) = 0 OR list_count(tco2_r) = 0",
+                    "label_for_charts": "Null",
+                    "fix_m_probability": false,
+                    "fix_u_probability": false,
+                    "is_null_level": true
+                },
+                {
+                    "sql_condition": "list_avg(list_transform(list_zip(tco2_l, tco2_r), x -> (x[1] - x[2])/GREATEST(x[1], x[2]))) < 0.25",
+                    "label_for_charts": "Average difference <= 25%",
+                    "m_probability": 0.4048551336,
+                    "u_probability": 0.0247915523,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "list_avg(list_transform(list_zip(tco2_l, tco2_r), x -> (x[1] - x[2])/GREATEST(x[1], x[2]))) < 0.5",
+                    "label_for_charts": "Average difference <= 50%",
+                    "m_probability": 0.0351227914,
+                    "u_probability": 0.0009888693,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                },
+                {
+                    "sql_condition": "ELSE",
+                    "label_for_charts": "All other comparisons",
+                    "m_probability": 0.5600220749,
+                    "u_probability": 0.9742195784,
+                    "fix_m_probability": false,
+                    "fix_u_probability": false
+                }
+            ],
+            "comparison_description": "CustomComparison"
+        }
+    ]
+}

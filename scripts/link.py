@@ -18,15 +18,21 @@ if __name__ == "__main__":
             f"""WITH ranked AS (
                 SELECT
                     *,
-                    ROW_NUMBER() OVER (PARTITION BY unique_id_l ORDER BY match_weight DESC) AS rank_l,
-                    ROW_NUMBER() OVER (PARTITION BY unique_id_r ORDER BY match_weight DESC) AS rank_r
+                    ROW_NUMBER() OVER (
+                        PARTITION BY unique_id_l
+                        ORDER BY match_weight DESC, unique_id_r
+                    ) AS rank_l,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY unique_id_r
+                        ORDER BY match_weight DESC, unique_id_l
+                    ) AS rank_r
                 FROM {prediction.alias}
             )
             SELECT 
                 unique_id_l,
                 unique_id_r,
-                ROUND(match_probability, 2) AS match_probability,
-                ROUND(match_weight, 2) AS match_weight,
+                match_probability AS match_probability,
+                match_weight AS match_weight,
             FROM ranked 
             WHERE rank_l = 1 AND rank_r = 1
             ORDER BY unique_id_l, match_weight DESC"""
