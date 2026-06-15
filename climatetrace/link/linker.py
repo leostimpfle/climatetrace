@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import duckdb
 import splink
 import splink.comparison_level_library as cll
@@ -7,10 +10,17 @@ from duckdb import DuckDBPyConnection
 from climatetrace.link.data import load
 
 
-def link(connection: DuckDBPyConnection = duckdb.default_connection()) -> splink.Linker:
+def link(
+    connection: DuckDBPyConnection = duckdb.default_connection(),
+    decimals: int | None = 10,
+    path: Path | None = None,
+    seed: int = 0,
+    max_iterations: int = 200,
+) -> splink.Linker:
     data = load(connection=connection)
     settings = splink.SettingsCreator(
         link_type="link_only",
+        max_iterations=max_iterations,
         comparisons=[
             cl.CustomComparison(
                 output_column_name="facility_name",
@@ -101,7 +111,7 @@ def link(connection: DuckDBPyConnection = duckdb.default_connection()) -> splink
         ],
         recall=0.6,
     )
-    linker.training.estimate_u_using_random_sampling(max_pairs=1e7)
+    linker.training.estimate_u_using_random_sampling(max_pairs=1e7, seed=seed)
     for rule in [
         splink.block_on("country_code", "nace_code"),
         splink.block_on("country_code", "parent_company_name"),
@@ -112,4 +122,40 @@ def link(connection: DuckDBPyConnection = duckdb.default_connection()) -> splink
             blocking_rule=rule,
         )
 
+    if decimals is not None:
+        _round_model_parameters(linker=linker, decimals=decimals)
+    if path is not None:
+        _to_json(linker=linker, path=path, drop_linker_uid=True)
     return linker
+
+
+def _to_json(linker: splink.Linker, path: Path, drop_linker_uid: bool = True) -> None:
+    model_dict = linker.misc.save_model_to_json()
+    if drop_linker_uid:
+        model_dict.pop("linker_uid")
+    with open(path, "w") as f:
+        json.dump(model_dict, f, indent=4)
+
+
+def _round_model_parameters(linker: splink.Linker, decimals: int) -> None:
+    """Round model parameters to ensure deterministic output.
+
+    Splink's EM algorithm uses parallel SQL aggregations which accumulate
+    floating-point values in non-deterministic order due to thread scheduling.
+    This causes differences at ~1e-12 to 1e-16 precision. Rounding the parameters
+    after fitting eliminates this variation.
+    """
+    settings = linker._settings_obj
+    # Round probability_two_random_records_match (lambda)
+    settings._probability_two_random_records_match = round(
+        settings._probability_two_random_records_match, decimals
+    )
+    # Round m and u probabilities for each comparison level
+    for comparison in settings.comparisons:
+        for level in comparison.comparison_levels:
+            if level.is_null_level:
+                continue
+            if isinstance(level.m_probability, float):
+                level.m_probability = round(level.m_probability, decimals)
+            if isinstance(level.u_probability, float):
+                level.u_probability = round(level.u_probability, decimals)
