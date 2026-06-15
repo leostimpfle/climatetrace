@@ -10,7 +10,7 @@ import climatetrace
 from climatetrace.utils import map_iso3_to_iso2
 
 _SECTOR_MAPPING: Final[dict[str, str]] = {
-    "aluminium": "24.42",
+    "aluminum": "24.42",
     "cement": "23.51",
     "chemicals": "20.1",
     "electricity-generation": "35.11",
@@ -85,7 +85,9 @@ def load_climatetrace(
                     source_id,
                     source_operator,
                     immediate_source_owner
-                FROM ownership"""
+                FROM ownership
+                ORDER BY source_id, source_operator, immediate_source_owner  
+                """
             ),
         ),
         condition="source_id",
@@ -108,15 +110,7 @@ def load_iep(
         "NACEMainEconomicActivityCode": "nace_code",
         "tco2": "tco2",
     }
-    data = (
-        iep.facility.facility.load(connection=connection)
-        .select(
-            """* REPLACE(NULLIF(nameOfFeature, parentCompanyName) AS nameOfFeature),
-            MAX(reportingYear) OVER (PARTITION BY Facility_INSPIRE_ID) AS last_year_reported
-            """
-        )
-        .filter("reportingYear = last_year_reported")
-    )
+    data = iep.facility.facility._load_raw(connection=connection)
     function = iep.facility.function.load(connection=connection)
     data = data.join(
         function.aggregate(

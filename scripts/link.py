@@ -1,13 +1,14 @@
+from pathlib import Path
 from textwrap import dedent
 
 import duckdb
 
 from climatetrace.link.linker import link
-from climatetrace.utils import HEIGHT, OUTPUT, WIDTH
+from climatetrace.utils import OUTPUT
 
 if __name__ == "__main__":
     connection = duckdb.connect()
-    linker = link(connection=connection)
+    linker = link(connection=connection, path=Path(__file__).parent / "links.json")
     prediction = linker.inference.predict(
         threshold_match_probability=0.25
     ).as_duckdbpyrelation()
@@ -17,20 +18,28 @@ if __name__ == "__main__":
             f"""WITH ranked AS (
                 SELECT
                     *,
-                    ROW_NUMBER() OVER (PARTITION BY unique_id_l ORDER BY match_weight DESC) AS rank_l,
-                    ROW_NUMBER() OVER (PARTITION BY unique_id_r ORDER BY match_weight DESC) AS rank_r
+                    ROW_NUMBER() OVER (
+                        PARTITION BY unique_id_l
+                        ORDER BY match_weight DESC, unique_id_r
+                    ) AS rank_l,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY unique_id_r
+                        ORDER BY match_weight DESC, unique_id_l
+                    ) AS rank_r
                 FROM {prediction.alias}
             )
             SELECT 
                 unique_id_l,
                 unique_id_r,
-                match_probability,
-                match_weight,
+                match_probability AS match_probability,
+                match_weight AS match_weight,
             FROM ranked 
             WHERE rank_l = 1 AND rank_r = 1
             ORDER BY unique_id_l, match_weight DESC"""
         ),
     ).to_csv("links.csv")
+    estimates = linker.visualisations.parameter_estimate_comparisons_chart()
+    estimates.save(OUTPUT / "figures" / "link-expectation-maximisation.pdf")  # ty:ignore[unresolved-attribute]
     parameters = linker.visualisations.m_u_parameters_chart()
     parameters.save(OUTPUT / "figures" / "link-parameter-estimates.pdf")  # ty:ignore[unresolved-attribute]
     match_weights = linker.visualisations.match_weights_chart()

@@ -9,6 +9,7 @@ dependencies = [
     "maketables>=0.1.8",
     "pyarrow>=23.0.1",
     "pyfixest>=0.50.1",
+    "pytest>=9.1.0",
     "splink>=4.0.16",
     "vl-convert-python>=1.9.0.post1",
 ]
