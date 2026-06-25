@@ -24,4 +24,5 @@ def load_emissions(
     return connection.read_csv(
         path,
         dtype={"other1": "VARCHAR", "other2": "VARCHAR", "other3": "VARCHAR"},
+        na_values=["field_not_included", ""],
     )
