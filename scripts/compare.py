@@ -3,7 +3,7 @@ from typing import Final
 
 import altair
 import duckdb
-import iep  # ty:ignore[unresolved-import]
+import iep
 import maketables
 import pyfixest
 
