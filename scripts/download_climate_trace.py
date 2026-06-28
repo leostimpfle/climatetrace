@@ -1,18 +1,12 @@
 import shutil
 import zipfile
-from enum import IntEnum
 from pathlib import Path
 from typing import Final
 from urllib.request import urlopen
 
+from climatetrace.climatetrace import Version
 
-class Version(IntEnum):
-    v5_5_0 = 19952746
-    v5_6_0 = 20414751
-    v5_7_0 = 20830133
-
-
-_VERSION: Final[Version] = Version.v5_5_0
+_VERSION: Final[Version] = Version.v5_7_0
 _SECTORS: Final[tuple[str, ...]] = ("power", "manufacturing")
 _GASES: Final[tuple[str, ...]] = ("co2", "nox")
 _OUTPUT: Final[Path] = Path(__file__).parents[1] / "input" / "climatetrace"
