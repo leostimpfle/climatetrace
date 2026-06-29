@@ -114,7 +114,9 @@ def load_iep(
     function = iep.facility.function.load(connection=connection)
     data = data.join(
         function.aggregate(
-            "Facility_INSPIRE_ID, MIN(NACEMainEconomicActivityCode) AS NACEMainEconomicActivityCode"
+            r"""Facility_INSPIRE_ID,
+            MIN(NULLIF(regexp_extract(NACEMainEconomicActivityCode, '(\d{2}.\d{2})'), '')) AS NACEMainEconomicActivityCode
+            """
         ),
         condition="Facility_INSPIRE_ID",
         how="left",
