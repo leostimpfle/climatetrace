@@ -1,16 +1,17 @@
 import duckdb
 import gem
 import iep
+import maketables
+import pyfixest
 
 import climatetrace
+from climatetrace.utils import OUTPUT
+from scripts.compare import LABELS
 
 links = duckdb.read_csv("links.csv")
 climatetrace.climatetrace.load_emissions().create("climatetrace")
 iep.facility.pollutant_release._load_raw().create("iep")
 gem.power.tracker().create("gem")
-
-# climate trace uses E-PRTR/IEP
-# ct.filter("starts_with(native_source_id, 'eprtr')")
 
 
 # %% Cross-walk direct matching via Global Energy Monitor
@@ -27,15 +28,13 @@ matching = duckdb.sql(
             gem_location_id,
             gem_unit_phase_id
         FROM matching l
-        INNER JOIN (
-            SELECT gem_location_id, gem_unit_phase_id FROM gem
-        ) r
+        INNER JOIN gem r
         ON l.identifier = r.gem_unit_phase_id
         WHERE source = 'gem' AND code = 'gem_unit_phase_id'
     ),
     with_facility_inspire_id AS (
         SELECT * FROM with_gem_location_id
-        LEFT JOIN (
+        RIGHT JOIN (
             SELECT plant_id, identifier AS Facility_INSPIRE_ID FROM matching
             WHERE source = 'iep' AND code = 'Facility_INSPIRE_ID'
         )
@@ -55,7 +54,10 @@ gem_power_plants = (
     .distinct()
 )
 climatetrace_plants = (
-    duckdb.table("climatetrace").select("source_id, source_name").distinct()
+    duckdb.table("climatetrace")
+    .filter("gas = 'co2'")
+    .aggregate("source_id, source_name, MEDIAN(emissions_quantity) AS emissions")
+    .distinct()
 )
 deterministic_matches = climatetrace_plants.join(
     gem_power_plants, condition="source_name", how="inner"
@@ -66,9 +68,110 @@ deterministic_matches = climatetrace_plants.join(
 comparison = links.select(
     "unique_id_l AS source_id, unique_id_r AS probabilistic"
 ).join(
-    deterministic_matches.select("source_id, Facility_INSPIRE_ID AS deterministic"),
+    deterministic_matches.select(
+        "source_id, source_name, emissions, Facility_INSPIRE_ID AS deterministic"
+    ),
     condition="source_id",
     how="outer",
 )
 
-comparison.filter("deterministic NOT NULL AND probabilistic != deterministic")
+comparison.aggregate(
+    "source_id, MAX(emissions) AS emissions, BOOL_OR(probabilistic = deterministic) AS match"
+).filter("NOT match AND emissions > 0.0").order("emissions DESC")
+# comparison.filter("deterministic NOT NULL AND probabilistic != deterministic")
+
+# %% sensitivity of regression results
+
+data_climatetrace = (
+    duckdb.table("climatetrace")
+    .filter("sector = 'power' AND gas = 'co2'")
+    .join(
+        links.select("unique_id_l AS source_id, unique_id_r AS Facility_INSPIRE_ID"),
+        condition="source_id",
+        how="inner",
+    )
+    .aggregate(
+        "YEAR(start_time) AS reportingYear, source_id, SUM(emissions_quantity) AS emissions_l"
+    )
+)
+data_iep = (
+    duckdb.table("iep")
+    .filter("pollutantCode = 'CO2' AND medium = 'AIR'")
+    .join(
+        links.select("unique_id_l AS source_id, unique_id_r AS Facility_INSPIRE_ID"),
+        condition="Facility_INSPIRE_ID",
+        how="inner",
+    )
+    .aggregate(
+        "source_id, reportingYear, SUM(totalPollutantQuantityKg)/1e3 AS emissions_r"
+    )
+)
+data = (
+    data_climatetrace.join(data_iep, condition="reportingYear, source_id", how="left")
+    .join(
+        comparison.aggregate(
+            "source_id, BOOL_OR(probabilistic = deterministic) AS validated"
+        ),
+        condition="source_id",
+        how="left",
+    )
+    .select("* REPLACE(COALESCE(validated, FALSE) AS validated)")
+)
+fits = []
+for formula in [
+    "emissions_l ~ emissions_r | source_id",
+    "log(emissions_l) ~ log(emissions_r) | source_id",
+]:
+    for sample in [
+        "TRUE",
+        "validated",
+    ]:
+        fit = pyfixest.feols(
+            data=data.filter(sample),
+            fml=formula,
+            vcov={"CRV1": "source_id"},
+        )
+        fits.append(fit)
+
+maketables.ETable(
+    fits,
+    labels=LABELS,
+    cat_template="",
+    model_stats=["N", "n_clusters", "r2", "r2_within"],
+).save(
+    type="tex",
+    replace=True,
+    file_name=(OUTPUT / "tables" / "regression-link-validation.tex").as_posix(),
+)
+
+# %% Check non-unique gem_location_ids in mapping. This is now directly tested in ifd
+# duckdb.sql(
+#     f"""WITH matching AS (
+#         SELECT
+#             *
+#         FROM read_csv('{path_to_matching}')
+#     ),
+#     with_gem_location_id AS (
+#         SELECT
+#             l.*,
+#             r.gem_location_id
+#         FROM matching l
+#         INNER JOIN gem r
+#         ON l.identifier = r.gem_unit_phase_id
+#         WHERE source = 'gem' AND code = 'gem_unit_phase_id'
+#     ),
+#     duplicate AS (
+#         SELECT
+#             plant_id,
+#             facility,
+#             gem_location_id,
+#             MAX(identifier) AS gem_unit_phase_id
+#         FROM with_gem_location_id
+#         GROUP BY plant_id, facility, gem_location_id
+#         QUALIFY COUNT(DISTINCT gem_location_id) OVER(PARTITION BY plant_id) > 1
+#         ORDER BY facility, gem_location_id, gem_unit_phase_id
+#     )
+# --     SELECT * FROM with_gem_location_id WHERE plant_id = 945
+#     SELECT * FROM duplicate
+#     """
+# )

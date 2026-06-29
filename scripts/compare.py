@@ -22,7 +22,7 @@ SECTORS: Final[tuple[str, ...]] = (
     "pulp-and-paper",
 )
 
-_LABELS: Final[dict[str, str]] = {
+LABELS: Final[dict[str, str]] = {
     "emissions_l": r"$\operatorname{Emissions}^\text{ct}_{ft}$",
     "d_emissions_l": r"$\Delta\operatorname{Emissions}^\text{ct}_{ft}$",
     "emissions_r": r"$\operatorname{Emissions}^\text{iep}_{ft}$",
@@ -293,7 +293,7 @@ if __name__ == "__main__":
     )
     maketables.ETable(
         [fits_linear, fits_log, fits_fd],
-        labels=_LABELS,
+        labels=LABELS,
         cat_template="",
         model_stats=["N", "n_clusters", "r2"],
         drop=["Intercept"],
@@ -323,7 +323,7 @@ if __name__ == "__main__":
     )
     maketables.ETable(
         [fits_linear, fits_log, fits_fd],
-        labels=_LABELS,
+        labels=LABELS,
         cat_template="",
         model_stats=["N", "n_clusters", "r2", "r2_within"],
     ).save(
