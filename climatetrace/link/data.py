@@ -112,7 +112,10 @@ def load_iep(
     }
     data = iep.facility.facility._load_raw(connection=connection)
     function = iep.facility.function.load(connection=connection)
-    data = data.join(
+    data = data.filter(
+        # exclude LCPs
+        "ProductionFacility_thematicIdScheme IS NULL OR NOT contains(ProductionFacility_thematicIdScheme, 'LCP')"
+    ).join(
         function.aggregate(
             r"""Facility_INSPIRE_ID,
             MIN(NULLIF(regexp_extract(NACEMainEconomicActivityCode, '(\d{2}.\d{2})'), '')) AS NACEMainEconomicActivityCode
