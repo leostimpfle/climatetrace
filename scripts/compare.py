@@ -31,6 +31,7 @@ LABELS: Final[dict[str, str]] = {
     "log(emissions_r)": r"$\ln\operatorname{Emissions}^\text{iep}_{ft}$",
     "C(sector, contr.treatment('Power'))[T.Manufacturing]": r"$1_f^\text{Manufacturing}$",
     "unique_id_l": r"Facility fixed effects",
+    "source_id": r"Facility fixed effects",
 } | {
     f"C(subsector, contr.treatment('electricity-generation'))[T.{s}]": rf"$1_f^\text{{{s}}}$"
     for s in SECTORS
