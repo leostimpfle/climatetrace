@@ -80,3 +80,17 @@ if __name__ == "__main__":
     # ).properties(width=400, height=400).save(
     #     r"/Users/leonardstimpfle/Downloads/match-share.html"
     # )
+
+    # %% check individual predictions
+    # fid = "DK.CAED/000106229.FACILITY"
+    # source_id = 25451525
+    # p = linker.inference.predict(threshold_match_probability=0.8)
+    # filtered = (
+    #     p.as_duckdbpyrelation()
+    #     .filter(f"unique_id_l = {source_id}")
+    #     # .filter(f"unique_id_r = '{fid}'")
+    #     .order("match_probability DESC")
+    #     .df()
+    #     .to_dict("records")
+    # )
+    # linker.visualisations.waterfall_chart(records=filtered)

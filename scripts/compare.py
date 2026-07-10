@@ -3,7 +3,7 @@ from typing import Final
 
 import altair
 import duckdb
-import iep  # ty:ignore[unresolved-import]
+import iep
 import maketables
 import pyfixest
 
@@ -22,7 +22,7 @@ SECTORS: Final[tuple[str, ...]] = (
     "pulp-and-paper",
 )
 
-_LABELS: Final[dict[str, str]] = {
+LABELS: Final[dict[str, str]] = {
     "emissions_l": r"$\operatorname{Emissions}^\text{ct}_{ft}$",
     "d_emissions_l": r"$\Delta\operatorname{Emissions}^\text{ct}_{ft}$",
     "emissions_r": r"$\operatorname{Emissions}^\text{iep}_{ft}$",
@@ -31,6 +31,7 @@ _LABELS: Final[dict[str, str]] = {
     "log(emissions_r)": r"$\ln\operatorname{Emissions}^\text{iep}_{ft}$",
     "C(sector, contr.treatment('Power'))[T.Manufacturing]": r"$1_f^\text{Manufacturing}$",
     "unique_id_l": r"Facility fixed effects",
+    "source_id": r"Facility fixed effects",
 } | {
     f"C(subsector, contr.treatment('electricity-generation'))[T.{s}]": rf"$1_f^\text{{{s}}}$"
     for s in SECTORS
@@ -293,7 +294,7 @@ if __name__ == "__main__":
     )
     maketables.ETable(
         [fits_linear, fits_log, fits_fd],
-        labels=_LABELS,
+        labels=LABELS,
         cat_template="",
         model_stats=["N", "n_clusters", "r2"],
         drop=["Intercept"],
@@ -323,7 +324,7 @@ if __name__ == "__main__":
     )
     maketables.ETable(
         [fits_linear, fits_log, fits_fd],
-        labels=_LABELS,
+        labels=LABELS,
         cat_template="",
         model_stats=["N", "n_clusters", "r2", "r2_within"],
     ).save(

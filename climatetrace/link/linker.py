@@ -20,6 +20,8 @@ def link(
     data = load(connection=connection)
     settings = splink.SettingsCreator(
         link_type="link_only",
+        retain_intermediate_calculation_columns=True,
+        retain_matching_columns=True,
         max_iterations=max_iterations,
         comparisons=[
             cl.CustomComparison(

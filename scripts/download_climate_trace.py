@@ -4,20 +4,21 @@ from pathlib import Path
 from typing import Final
 from urllib.request import urlopen
 
-# https://zenodo.org/records/20414751
-_ZENODO_RECORD: Final[int] = 20414751  # 5_6_0
+from climatetrace.climatetrace import Version
+
+_VERSION: Final[Version] = Version.v5_7_0
 _SECTORS: Final[tuple[str, ...]] = ("power", "manufacturing")
 _GASES: Final[tuple[str, ...]] = ("co2", "nox")
 _OUTPUT: Final[Path] = Path(__file__).parents[1] / "input" / "climatetrace"
 
 
-def zenodo_download_link(record: int, sector: str) -> str:
-    return f"https://zenodo.org/records/{record}/files/{sector}.zip?download=1"
+def zenodo_download_link(version: Version, sector: str) -> str:
+    return f"https://zenodo.org/records/{version}/files/{sector}.zip?download=1"
 
 
 for sector in _SECTORS:
     path_to_sector_zip = _OUTPUT / f"{sector}.zip"
-    source = zenodo_download_link(_ZENODO_RECORD, sector)
+    source = zenodo_download_link(_VERSION, sector)
     # Download sector zip
     with urlopen(source) as resp, path_to_sector_zip.open("wb") as f:
         shutil.copyfileobj(resp, f)
