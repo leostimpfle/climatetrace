@@ -9,7 +9,7 @@ import pyfixest
 from duckdb import DuckDBPyRelation
 
 import climatetrace
-from climatetrace.utils import OUTPUT, WIDTH, map_iso3_to_iso2, HEIGHT
+from climatetrace.utils import HEIGHT, OUTPUT, WIDTH, map_iso3_to_iso2
 
 SECTORS: Final[tuple[str, ...]] = (
     "electricity-generation",
@@ -58,12 +58,15 @@ def diagonal(data: DuckDBPyRelation) -> altair.Chart:
     )
 
 
+MATCH_PROBABILITY_THRESHOLD: Final[float] = 0.8
 if __name__ == "__main__":
     connection = duckdb.connect()
 
     # Load links.csv
     print("Loading links.csv...")
-    links = connection.read_csv("links.csv")
+    links = connection.read_csv("links.csv").filter(
+        f"match_probability > {MATCH_PROBABILITY_THRESHOLD}"
+    )
 
     # Load Climate Trace data
     print("Loading Climate Trace data...")
@@ -80,6 +83,7 @@ if __name__ == "__main__":
             iso3_country,
             source_name AS source_name_l,
             subsector,
+            match_probability,
             gas,
             YEAR(start_time) AS year,
             SUM(emissions_quantity) AS emissions_l
@@ -136,28 +140,40 @@ if __name__ == "__main__":
     ).create_view("_match", replace=True)
     connection.sql(
         dedent(
-            """SELECT
+            """WITH facility_year AS (
+                SELECT
+                    ct.unique_id_l,
+                    ct.subsector,
+                    ct.year,
+                    ct.emissions_l,
+                    iep.emissions_r
+                FROM _match AS ct
+                LEFT JOIN iep
+                    ON ct.year = iep.year
+                    AND ct.unique_id_l = iep.unique_id_l
+                    AND ct.unique_id_r = iep.unique_id_r
+                    AND ct.gas = iep.gas
+                WHERE ct.gas = 'co2'
+            ),
+            facility AS (
+                SELECT
+                    unique_id_l,
+                    subsector,
+                    SUM(emissions_l) AS emissions_l,
+                    BOOL_OR(
+                        emissions_l IS NOT NULL AND emissions_r IS NOT NULL
+                    ) AS matched
+                FROM facility_year
+                GROUP BY unique_id_l, subsector
+            )
+            SELECT
                 COALESCE(subsector, 'Total') AS "Climate Trace Subsector",
-                COUNT(DISTINCT unique_id_l) FILTER (
-                    emissions_l > 0.0
-                ) AS Total,
-                --COUNT(DISTINCT unique_id_r) AS Matched,
-                COUNT(DISTINCT unique_id_r) FILTER (
-                    unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND emissions_r > 0)
-                ) AS "Matched",
-                COUNT(
-                    DISTINCT unique_id_r
-                ) FILTER (
-                    unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND emissions_r > 0)
-                )/ COUNT(
-                    DISTINCT unique_id_l
-                ) FILTER (emissions_l > 0) AS "Matched facilities",
-                COALESCE(
-                    SUM(emissions_l) FILTER(unique_id_r IN (SELECT DISTINCT unique_id_r FROM iep WHERE year BETWEEN 2021 AND 2024 AND emissions_r > 0)),
-                    0
-                ) / SUM(emissions_l) AS "Matched emissions"
-            FROM _match
-            WHERE gas = 'co2'
+                COUNT(*) AS Total,
+                COUNT(*) FILTER (matched) AS "Matched",
+                COUNT(*) FILTER (matched) / COUNT(*) AS "Matched facilities",
+                COALESCE(SUM(emissions_l) FILTER (matched), 0)
+                    / SUM(emissions_l) AS "Matched emissions"
+            FROM facility
             GROUP BY ROLLUP(subsector)
             ORDER BY GROUPING(subsector), subsector"""
         )
@@ -172,7 +188,7 @@ if __name__ == "__main__":
         },
         escape=True,
         index=False,
-        column_format="lccccc",
+        column_format="lcccc",
     )
     data_climatetrace.join(
         connection.table("iep"),
@@ -225,7 +241,6 @@ if __name__ == "__main__":
                 "emissions_r:Q",
                 axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
                 scale=altair.Scale(type="log", nice=False),
-
             ),
             # x=altair.X(
             #     "avg_iep_ct:Q",
@@ -234,7 +249,9 @@ if __name__ == "__main__":
             # ),
             y=altair.Y(
                 "delta:Q",
-                axis=altair.Axis(title="Log-difference between IEP and CT", format=".0%"),
+                axis=altair.Axis(
+                    title="Log-difference between IEP and CT", format=".0%"
+                ),
                 # scale=altair.Scale(type="log", nice=False),
             ),
             color=altair.Color("sector:N", title="Sector"),
@@ -252,7 +269,7 @@ if __name__ == "__main__":
                 ),
             ],
         )
-        .properties(width=WIDTH , height=WIDTH)
+        .properties(width=WIDTH, height=WIDTH)
     )
     full = (
         (full_scatter | full_bland_altman)
@@ -283,8 +300,8 @@ if __name__ == "__main__":
             axis=altair.Axis(title="Climate Trace", format="~s"),
             scale=altair.Scale(type="log", nice=False),
         ),
-            color=altair.Color("subsector:N", title="Subsector"),
-            shape=altair.Shape("subsector:N", title="Subsector"),
+        color=altair.Color("subsector:N", title="Subsector"),
+        shape=altair.Shape("subsector:N", title="Subsector"),
         tooltip=[
             "year",
             "unique_id_l",
@@ -307,11 +324,12 @@ if __name__ == "__main__":
                 "emissions_r:Q",
                 axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
                 scale=altair.Scale(type="log", nice=False),
-
             ),
             y=altair.Y(
                 "delta:Q",
-                axis=altair.Axis(title="Log-difference between IEP and CT", format=".0%"),
+                axis=altair.Axis(
+                    title="Log-difference between IEP and CT", format=".0%"
+                ),
                 # scale=altair.Scale(type="log", nice=False),
             ),
             color=altair.Color("subsector:N", title="Subsector"),
@@ -329,7 +347,7 @@ if __name__ == "__main__":
                 ),
             ],
         )
-        .properties(width=WIDTH , height=WIDTH)
+        .properties(width=WIDTH, height=WIDTH)
     )
     manufacturing = (
         (manufacturing_scatter | manufacturing_bland_altman)
@@ -340,50 +358,6 @@ if __name__ == "__main__":
     manufacturing.save(OUTPUT / "figures" / "compare-scatter-manufacturing.html")
     manufacturing.save(OUTPUT / "figures" / "compare-scatter-manufacturing.pdf")
 
-    # %% Bland-Altman
-    full =
-    full.save(OUTPUT / "figures" / "bland-altamn-full.html")
-    full.save(OUTPUT / "figures" / "bland-altamn-full.pdf")
-
-    manufacturing = (
-        altair.Chart(data_industry)
-        .mark_point()
-        .encode(
-            # x=altair.X(
-            #     "emissions_r:Q",
-            #     axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
-            #     scale=altair.Scale(type="log", nice=False),
-            # ),
-            x=altair.X(
-                "avg_iep_ct:Q",
-                axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
-                scale=altair.Scale(type="log", nice=False),
-            ),
-            y=altair.Y(
-                "delta:Q",
-                axis=altair.Axis(title="Difference between IEP and CT", format=".0%"),
-                # scale=altair.Scale(type="log", nice=False),
-            ),
-            color=altair.Color("subsector:N", title="Subsector"),
-            shape=altair.Shape("subsector:N", title="Subsector"),
-            tooltip=[
-                "year",
-                "unique_id_l",
-                "unique_id_r",
-                "source_name_l",
-                "source_name_r",
-                "subsector",
-                altair.Tooltip("emissions_r:Q", title="tCO2 (IEP)", format=".2~s"),
-                altair.Tooltip(
-                    "emissions_l:Q", title="tCO2 (Climate Trace)", format=".2~s"
-                ),
-            ],
-        )
-        .configure_legend(orient="top", direction="horizontal")
-        .properties(height=WIDTH, width=WIDTH)
-    )
-    manufacturing.save(OUTPUT / "figures" / "bland-altamn-manufacturing.html")
-    manufacturing.save(OUTPUT / "figures" / "bland-altamn-manufacturing.pdf")
     # %% facility examples
     source_ids: tuple[int, ...] = (
         # 25450764,  # Belchatow power station
@@ -447,6 +421,38 @@ if __name__ == "__main__":
     # %% regressions
     sample = (
         connection.table("data").filter("gas = 'co2'").filter(f"subsector IN {SECTORS}")
+    )
+    high_confidence_sample = sample.filter("match_probability >= 0.99")
+    fits_high_confidence = [
+        pyfixest.feols(
+            data=high_confidence_sample,
+            fml="emissions_l ~ emissions_r",
+            split="sector",
+            vcov={"CRV1": "unique_id_l"},
+        ),
+        pyfixest.feols(
+            data=high_confidence_sample,
+            fml="log(emissions_l) ~ log(emissions_r)",
+            split="sector",
+            vcov={"CRV1": "unique_id_l"},
+        ),
+    ]
+    maketables.ETable(
+        fits_high_confidence,
+        model_heads=[
+            f"{s}".capitalize()
+            for fit in fits_high_confidence
+            for s in fit.tidy()["Sample"].drop_duplicates()
+        ],
+        labels=LABELS,
+        cat_template="",
+        model_stats=["n_clusters", "N", "r2", "rmse"],
+        model_stats_labels={"n_clusters": "Facilities"},
+        notes=None,  # ty:ignore[invalid-argument-type]
+    ).save(
+        type="tex",
+        replace=True,
+        file_name=(OUTPUT / "tables" / "regression-high-confidence.tex").as_posix(),
     )
     fits_level = [
         pyfixest.feols(

@@ -3,12 +3,15 @@ import gem
 import iep
 import maketables
 import pyfixest
+from compare import MATCH_PROBABILITY_THRESHOLD
 
 import climatetrace
 from climatetrace.utils import OUTPUT
 from scripts.compare import LABELS
 
-links = duckdb.read_csv("links.csv")
+links = duckdb.read_csv("links.csv").filter(
+    f"match_probability > {MATCH_PROBABILITY_THRESHOLD}"
+)
 climatetrace.climatetrace.load_emissions().create("climatetrace")
 iep.facility.pollutant_release._load_raw().create("iep")
 gem.power.tracker().create("gem_power")
