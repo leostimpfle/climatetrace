@@ -84,10 +84,6 @@ comparison = links.select(
     how="outer",
 )
 
-comparison.aggregate(
-    "source_id, MAX(emissions) AS emissions, BOOL_OR(probabilistic = deterministic) AS match"
-).filter("NOT match AND emissions > 0.0").order("emissions DESC")
-# comparison.filter("deterministic NOT NULL AND probabilistic != deterministic")
 
 # %% sensitivity of regression results
 
@@ -149,41 +145,11 @@ maketables.ETable(
     head_order="hd",
     labels=LABELS,
     cat_template="",
-    model_stats=["N", "n_clusters", "r2", "r2_within"],
+    model_stats=["n_clusters", "N", "r2", "r2_within", "rmse"],
+    model_stats_labels={"n_clusters": "Facilities"},
+    notes=None,  # ty:ignore[invalid-argument-type]
 ).save(
     type="tex",
     replace=True,
     file_name=(OUTPUT / "tables" / "regression-link-validation.tex").as_posix(),
 )
-
-# %% Check non-unique gem_location_ids in mapping. This is now directly tested in ifd
-# duckdb.sql(
-#     f"""WITH matching AS (
-#         SELECT
-#             *
-#         FROM read_csv('{path_to_matching}')
-#     ),
-#     with_gem_location_id AS (
-#         SELECT
-#             l.*,
-#             r.gem_location_id
-#         FROM matching l
-#         INNER JOIN gem r
-#         ON l.identifier = r.gem_unit_phase_id
-#         WHERE source = 'gem' AND code = 'gem_unit_phase_id'
-#     ),
-#     duplicate AS (
-#         SELECT
-#             plant_id,
-#             facility,
-#             gem_location_id,
-#             MAX(identifier) AS gem_unit_phase_id
-#         FROM with_gem_location_id
-#         GROUP BY plant_id, facility, gem_location_id
-#         QUALIFY COUNT(DISTINCT gem_location_id) OVER(PARTITION BY plant_id) > 1
-#         ORDER BY facility, gem_location_id, gem_unit_phase_id
-#     )
-# --     SELECT * FROM with_gem_location_id WHERE plant_id = 945
-#     SELECT * FROM duplicate
-#     """
-# )
