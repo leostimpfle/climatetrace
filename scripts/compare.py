@@ -39,6 +39,30 @@ LABELS: Final[dict[str, str]] = {
 }
 
 
+def custom_model_stats(
+    fits: list,
+    include_within_r2: bool = False,
+    include_average: bool = True,
+) -> dict[str, list[str]]:
+    """Build footer rows in the intended display order."""
+    models = [fit for fits_by_split in fits for fit in fits_by_split.to_list()]
+    stats = {
+        "Facilities": [f"{fit._G[0]:,.0f}" for fit in models],
+        "Observations": [f"{fit._N:,.0f}" for fit in models],
+        r"$R^2$": [f"{fit._r2:.2f}" for fit in models],
+    }
+    if include_within_r2:
+        stats[r"Within $R^2$"] = [f"{fit._r2_within:.2f}" for fit in models]
+    stats |= {"RMSE": [f"{fit._rmse:,.2f}" for fit in models]}
+    if include_average:
+        stats |= {
+            r"\overline{\operatorname{Emissions}}_{ft}^\text{iep}": [
+                f"{fit._X[:, -1].mean():,.2f}" for fit in models
+            ]
+        }
+    return stats
+
+
 def diagonal(data: DuckDBPyRelation) -> altair.Chart:
     return (
         altair.Chart(data)
@@ -446,8 +470,8 @@ if __name__ == "__main__":
         ],
         labels=LABELS,
         cat_template="",
-        model_stats=["n_clusters", "N", "r2", "rmse"],
-        model_stats_labels={"n_clusters": "Facilities"},
+        model_stats=[],
+        custom_model_stats=custom_model_stats(fits_high_confidence),
         notes=None,  # ty:ignore[invalid-argument-type]
     ).save(
         type="tex",
@@ -477,8 +501,8 @@ if __name__ == "__main__":
         ],
         labels=LABELS,
         cat_template="",
-        model_stats=["n_clusters", "N", "r2", "rmse"],
-        model_stats_labels={"n_clusters": "Facilities"},
+        model_stats=[],
+        custom_model_stats=custom_model_stats(fits_level),
         # drop=["Intercept"],
         notes=None,  # ty:ignore[invalid-argument-type]
     ).save(
@@ -503,8 +527,8 @@ if __name__ == "__main__":
         ],
         labels=LABELS,
         cat_template="",
-        model_stats=["n_clusters", "N", "r2", "rmse"],
-        model_stats_labels={"n_clusters": "Facilities"},
+        model_stats=[],
+        custom_model_stats=custom_model_stats(fits_log, include_average=False),
         # drop=["Intercept"],
         notes=None,  # ty:ignore[invalid-argument-type]
     ).save(
@@ -536,8 +560,10 @@ if __name__ == "__main__":
         ],
         labels=LABELS,
         cat_template="",
-        model_stats=["n_clusters", "N", "r2", "r2_within", "rmse"],
-        model_stats_labels={"n_clusters": "Facilities"},
+        model_stats=[],
+        custom_model_stats=custom_model_stats(
+            fits_fe, include_within_r2=True, include_average=False
+        ),
         notes=None,  # ty:ignore[invalid-argument-type]
     ).save(
         type="tex",
