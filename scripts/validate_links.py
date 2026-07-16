@@ -3,16 +3,20 @@ import gem
 import iep
 import maketables
 import pyfixest
+from compare import MATCH_PROBABILITY_THRESHOLD
 
 import climatetrace
 from climatetrace.utils import OUTPUT
 from scripts.compare import LABELS
 
-links = duckdb.read_csv("links.csv")
+links = duckdb.read_csv("links.csv").filter(
+    f"match_probability > {MATCH_PROBABILITY_THRESHOLD}"
+)
 climatetrace.climatetrace.load_emissions().create("climatetrace")
 iep.facility.pollutant_release._load_raw().create("iep")
 gem.power.tracker().create("gem_power")
 gem.cement.tracker().create("gem_cement")
+gem.steel.tracker_plants().create("gem_steel")
 
 
 # %% Cross-walk direct matching via Global Energy Monitor
@@ -49,23 +53,30 @@ matching = duckdb.sql(
         gem_plant_id 
     FROM with_facility_inspire_id
     WHERE Facility_INSPIRE_ID NOT NULL 
-    QUALIFY COUNT(DISTINCT gem_plant_id) OVER (PARTITION BY Facility_INSPIRE_ID) = 1
+    --QUALIFY COUNT(DISTINCT gem_plant_id) OVER (PARTITION BY Facility_INSPIRE_ID) = 1
     """
 )
 gem_plants = (
     duckdb.table("gem_power")
-    .select("gem_location_id AS gem_plant_id, plant_project_name AS source_name")
+    .select("gem_location_id AS gem_plant_id, lower(plant_project_name) AS source_name")
     .distinct()
     .union(
         duckdb.table("gem_cement")
-        .select("gem_plant_id, gem_asset_name_english AS source_name")
+        .select("gem_plant_id, lower(gem_asset_name_english) AS source_name")
+        .distinct()
+    )
+    .union(
+        duckdb.table("gem_steel")
+        .select("gem_plant_id, lower(plant_name_english) AS source_name")
         .distinct()
     )
 )
 climatetrace_plants = (
     duckdb.table("climatetrace")
     .filter("gas = 'co2'")
-    .aggregate("source_id, source_name, MEDIAN(emissions_quantity) AS emissions")
+    .aggregate(
+        "source_id, lower(source_name) AS source_name, MEDIAN(emissions_quantity) AS emissions"
+    )
     .distinct()
 )
 deterministic_matches = climatetrace_plants.join(
@@ -84,18 +95,15 @@ comparison = links.select(
     how="outer",
 )
 
-comparison.aggregate(
-    "source_id, MAX(emissions) AS emissions, BOOL_OR(probabilistic = deterministic) AS match"
-).filter("NOT match AND emissions > 0.0").order("emissions DESC")
-# comparison.filter("deterministic NOT NULL AND probabilistic != deterministic")
 
 # %% sensitivity of regression results
 
 data_climatetrace = (
     duckdb.table("climatetrace")
-    .filter("(sector = 'power' OR subsector = 'cement') AND gas = 'co2'")
+    .filter("gas = 'co2'")
+    .filter("sector = 'power' OR subsector = 'cement' OR subsector = 'iron-and-steel'")
     .join(
-        links.select("unique_id_l AS source_id, unique_id_r AS Facility_INSPIRE_ID"),
+        links.select("unique_id_l AS source_id").distinct(),
         condition="source_id",
         how="inner",
     )
@@ -107,7 +115,9 @@ data_iep = (
     duckdb.table("iep")
     .filter("pollutantCode = 'CO2' AND medium = 'AIR'")
     .join(
-        links.select("unique_id_l AS source_id, unique_id_r AS Facility_INSPIRE_ID"),
+        comparison.select(
+            "source_id, COALESCE(deterministic, probabilistic) AS Facility_INSPIRE_ID"
+        ),
         condition="Facility_INSPIRE_ID",
         how="inner",
     )
@@ -126,11 +136,12 @@ data = (
     )
     .select("* REPLACE(COALESCE(validated, FALSE) AS validated)")
 )
-fits = []
-for sector in [
-    "sector = 'power'",
-    "subsector = 'cement'",
-]:
+for headline, sector in {
+    "Power": "sector = 'power'",
+    "Cement": "subsector = 'cement'",
+    "Iron and Steel": "subsector = 'iron-and-steel'",
+}.items():
+    fits = []
     for formula in [
         "emissions_l ~ emissions_r | source_id",
         "log(emissions_l) ~ log(emissions_r) | source_id",
@@ -143,47 +154,24 @@ for sector in [
             )
             fits.append(fit)
 
-maketables.ETable(
-    fits,
-    model_heads=["Power"] * 4 + ["Cement"] * 4,
-    head_order="hd",
-    labels=LABELS,
-    cat_template="",
-    model_stats=["N", "n_clusters", "r2", "r2_within"],
-).save(
-    type="tex",
-    replace=True,
-    file_name=(OUTPUT / "tables" / "regression-link-validation.tex").as_posix(),
-)
-
-# %% Check non-unique gem_location_ids in mapping. This is now directly tested in ifd
-# duckdb.sql(
-#     f"""WITH matching AS (
-#         SELECT
-#             *
-#         FROM read_csv('{path_to_matching}')
-#     ),
-#     with_gem_location_id AS (
-#         SELECT
-#             l.*,
-#             r.gem_location_id
-#         FROM matching l
-#         INNER JOIN gem r
-#         ON l.identifier = r.gem_unit_phase_id
-#         WHERE source = 'gem' AND code = 'gem_unit_phase_id'
-#     ),
-#     duplicate AS (
-#         SELECT
-#             plant_id,
-#             facility,
-#             gem_location_id,
-#             MAX(identifier) AS gem_unit_phase_id
-#         FROM with_gem_location_id
-#         GROUP BY plant_id, facility, gem_location_id
-#         QUALIFY COUNT(DISTINCT gem_location_id) OVER(PARTITION BY plant_id) > 1
-#         ORDER BY facility, gem_location_id, gem_unit_phase_id
-#     )
-# --     SELECT * FROM with_gem_location_id WHERE plant_id = 945
-#     SELECT * FROM duplicate
-#     """
-# )
+    maketables.ETable(
+        fits,
+        model_heads=[
+            "Probabilistic",
+            "Clerical",
+            "Probabilistic",
+            "Clerical",
+        ],
+        # head_order="hd",
+        labels=LABELS,
+        cat_template="",
+        model_stats=["n_clusters", "N", "r2", "r2_within", "rmse"],
+        model_stats_labels={"n_clusters": "Facilities"},
+        notes=None,  # ty:ignore[invalid-argument-type]
+    ).save(
+        type="tex",
+        replace=True,
+        file_name=(
+            OUTPUT / "tables" / f"regression-link-validation-{headline}.tex"
+        ).as_posix(),
+    )
