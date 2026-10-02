@@ -62,7 +62,7 @@ gem_plants = (
     .distinct()
     .union(
         duckdb.table("gem_cement")
-        .select("gem_plant_id, lower(gem_asset_name_english) AS source_name")
+        .select("gem_plant_id, lower(plant_name_english) AS source_name")
         .distinct()
     )
     .union(

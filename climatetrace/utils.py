@@ -191,6 +191,6 @@ def map_iso3_to_iso2(
     return data.join(iso_mapping, condition="iso3_country", how="left")
 
 
-WIDTH: Final[int] = 600
+WIDTH: Final[int] = 300
 HEIGHT: Final[int] = 600
 OUTPUT: Final[Path] = Path(__file__).parents[1] / "output"

@@ -5,6 +5,7 @@ import altair
 import duckdb
 import iep
 import maketables
+import pandas as pd
 import pyfixest
 from duckdb import DuckDBPyRelation
 
@@ -21,6 +22,11 @@ SECTORS: Final[tuple[str, ...]] = (
     "other-metals",
     "petrochemical-steam-cracking",
     "pulp-and-paper",
+)
+RATIO_AXIS: Final[altair.Axis] = altair.Axis(
+    title="Climate Trace / Indusrial Emissions Portal",
+    format=".2f",
+    tickCount=7,
 )
 
 LABELS: Final[dict[str, str]] = {
@@ -98,7 +104,7 @@ if __name__ == "__main__":
         climatetrace.climatetrace.load_emissions(connection=connection)
         # Exclude facilities whose Climate Trace data comes from E-PRTR/IEP
         # .filter("NOT starts_with(native_source_id, 'eprtr')")
-        .filter(f"subsector IN {SECTORS}")
+        .filter(f"sector = 'power' OR subsector IN {SECTORS}")
         .join(links, condition="source_id = unique_id_l", how="left")
         .filter("gas IN ('co2', 'nox')")
         .aggregate(
@@ -106,6 +112,7 @@ if __name__ == "__main__":
             unique_id_r,
             iso3_country,
             source_name AS source_name_l,
+            UPPER(SUBSTRING(sector, 1, 1)) || SUBSTRING(sector, 2) AS sector,
             subsector,
             match_probability,
             gas,
@@ -162,11 +169,12 @@ if __name__ == "__main__":
         condition="iso2_country = country_code",
         how="inner",
     ).create_view("_match", replace=True)
-    connection.sql(
+    match_share = connection.sql(
         dedent(
             """WITH facility_year AS (
                 SELECT
                     ct.unique_id_l,
+                    ct.sector,
                     ct.subsector,
                     ct.year,
                     ct.emissions_l,
@@ -182,15 +190,17 @@ if __name__ == "__main__":
             facility AS (
                 SELECT
                     unique_id_l,
+                    sector,
                     subsector,
                     SUM(emissions_l) AS emissions_l,
                     BOOL_OR(
                         emissions_l IS NOT NULL AND emissions_r IS NOT NULL
                     ) AS matched
                 FROM facility_year
-                GROUP BY unique_id_l, subsector
+                GROUP BY unique_id_l, sector, subsector
             )
             SELECT
+                COALESCE(sector, 'All sectors') AS "Sector",
                 COALESCE(subsector, 'Total') AS "Climate Trace Subsector",
                 COUNT(*) AS Total,
                 COUNT(*) FILTER (matched) AS "Matched",
@@ -198,39 +208,70 @@ if __name__ == "__main__":
                 COALESCE(SUM(emissions_l) FILTER (matched), 0)
                     / SUM(emissions_l) AS "Matched emissions"
             FROM facility
-            GROUP BY ROLLUP(subsector)
-            ORDER BY GROUPING(subsector), subsector"""
+            GROUP BY GROUPING SETS ((sector, subsector), ())
+            ORDER BY GROUPING(sector), sector, GROUPING(subsector), subsector"""
         )
-    ).df().to_latex(
-        OUTPUT / "tables" / "match-share.tex",
-        formatters={
-            "Matched": lambda x: f"{x:,.0f}",
-            "Matched (with emissions)": lambda x: f"{x:,.0f}",
-            "Total": lambda x: f"{x:,.0f}",
-            "Matched facilities": lambda x: f"{x * 100:.1f}\\%",
-            "Matched emissions": lambda x: f"{x * 100:.1f}\\%",
-        },
-        escape=True,
-        index=False,
-        column_format="lcccc",
     )
+    match_share_data = match_share.df()
+    match_share_data["Sector"] = pd.Categorical(
+        match_share_data["Sector"],
+        categories=["All sectors", "Power", "Manufacturing"],
+        ordered=True,
+    )
+    match_share_table = maketables.DTable(
+        match_share_data,
+        vars=["Total", "Matched", "Matched facilities", "Matched emissions"],
+        stats=["mean"],
+        bycol=["Sector", "Climate Trace Subsector"],
+        hide_stats=True,
+        observed=True,
+        rgroup_sep="",
+        labels={
+            "Total": "Facilities",
+            "Matched": "Matched",
+            "Matched facilities": "Matched Facilities",
+            "Matched emissions": "Matched Emissions",
+        },
+        format_spec={
+            "Total": ",.0f",
+            "Matched": ",.0f",
+            "Matched facilities": ".1%",
+            "Matched emissions": ".1%",
+        },
+        notes=None,
+    )
+    match_share_table.df = match_share_table.df.T
+    match_share_table.rgroup_display = True
+    match_share_path = OUTPUT / "tables" / "match-share.tex"
+    match_share_tex = match_share_table.make(
+        type="tex",
+        tex_style={
+            "tab_width": None,
+            "data_align": "c",
+            "first_row_addlinespace": None,
+            "data_addlinespace": None,
+            "rgroup_addlinespace": "1ex",
+        },
+    )
+    match_share_path.write_text(match_share_tex.replace("%", r"\%"), encoding="utf-8")
     data_climatetrace.join(
         connection.table("iep"),
         condition="year, unique_id_l, unique_id_r, gas",
         how="left",
-    ).select(
-        "*, CASE WHEN subsector = 'electricity-generation' THEN 'Power' ELSE 'Manufacturing' END AS sector"
     ).create("data")
 
     # %% scatter plots
+    opacity: Final[float] = 0.9
+    size: Final[float] = 10
+    stroke_width = 1
     data_full = (
         connection.table("data")
-        .select(
-            "*, LN(emissions_r/emissions_l) AS delta, (emissions_r + emissions_l)/2 AS avg_iep_ct"
-        )
+        .select("*, emissions_l / emissions_r AS ct_iep_ratio")
         .filter(f"subsector IN {SECTORS} AND emissions_r > 1e5 and emissions_l > 1e5")
     )
-    full_scatter = altair.Chart(data_full).mark_point().encode(
+    full_scatter = altair.Chart(data_full).mark_point(
+        opacity=opacity, size=size, strokeWidth=stroke_width
+    ).encode(
         x=altair.X(
             "emissions_r:Q",
             axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
@@ -257,43 +298,38 @@ if __name__ == "__main__":
         ],
     ).properties(width=WIDTH, height=WIDTH) + diagonal(data_full)
 
-    full_bland_altman = (
-        altair.Chart(data_full)
-        .mark_point()
-        .encode(
-            x=altair.X(
-                "emissions_r:Q",
-                axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
-                scale=altair.Scale(type="log", nice=False),
+    full_bland_altman = altair.Chart(data_full).mark_point(
+        opacity=opacity, size=size, strokeWidth=stroke_width
+    ).encode(
+        x=altair.X(
+            "emissions_r:Q",
+            axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
+            scale=altair.Scale(type="log", nice=False),
+        ),
+        y=altair.Y(
+            "ct_iep_ratio:Q",
+            axis=RATIO_AXIS,
+            scale=altair.Scale(type="log", nice=False),
+        ),
+        color=altair.Color("sector:N", title="Sector"),
+        shape=altair.Shape("sector:N", title="Sector"),
+        tooltip=[
+            "year",
+            "unique_id_l",
+            "unique_id_r",
+            "source_name_l",
+            "source_name_r",
+            "subsector",
+            altair.Tooltip("emissions_r:Q", title="tCO2 (IEP)", format=".2~s"),
+            altair.Tooltip(
+                "emissions_l:Q", title="tCO2 (Climate Trace)", format=".2~s"
             ),
-            # x=altair.X(
-            #     "avg_iep_ct:Q",
-            #     axis=altair.Axis(title="Industrial Emissions ", format="~s"),
-            #     scale=altair.Scale(type="log", nice=False),
-            # ),
-            y=altair.Y(
-                "delta:Q",
-                axis=altair.Axis(
-                    title="Log-difference between IEP and CT", format=".0%"
-                ),
-                # scale=altair.Scale(type="log", nice=False),
-            ),
-            color=altair.Color("sector:N", title="Sector"),
-            shape=altair.Shape("sector:N", title="Sector"),
-            tooltip=[
-                "year",
-                "unique_id_l",
-                "unique_id_r",
-                "source_name_l",
-                "source_name_r",
-                "subsector",
-                altair.Tooltip("emissions_r:Q", title="tCO2 (IEP)", format=".2~s"),
-                altair.Tooltip(
-                    "emissions_l:Q", title="tCO2 (Climate Trace)", format=".2~s"
-                ),
-            ],
-        )
-        .properties(width=WIDTH, height=WIDTH)
+            altair.Tooltip("ct_iep_ratio:Q", title="CT / IEP", format=".2f"),
+        ],
+    ).properties(width=WIDTH, height=WIDTH) + altair.Chart(
+        altair.Data(values=[{"ct_iep_ratio": 1}])
+    ).mark_rule(color="black", strokeDash=[4, 4], opacity=0.6).encode(
+        y="ct_iep_ratio:Q"
     )
     full = (
         (full_scatter | full_bland_altman)
@@ -306,14 +342,14 @@ if __name__ == "__main__":
 
     data_industry = (
         connection.table("data")
-        .select(
-            "*, LN(emissions_r/emissions_l) AS delta, (emissions_r + emissions_l)/2 AS avg_iep_ct"
-        )
+        .select("*, emissions_l / emissions_r AS ct_iep_ratio")
         .filter(
             f"sector = 'Manufacturing' AND subsector IN {SECTORS} AND emissions_r > 1e5 and emissions_l > 1e5"
         )
     )
-    manufacturing_scatter = altair.Chart(data_industry).mark_point().encode(
+    manufacturing_scatter = altair.Chart(data_industry).mark_point(
+        opacity=opacity, size=size, strokeWidth=stroke_width
+    ).encode(
         x=altair.X(
             "emissions_r:Q",
             axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
@@ -340,38 +376,38 @@ if __name__ == "__main__":
         ],
     ).properties(width=WIDTH, height=WIDTH) + diagonal(data_full)
 
-    manufacturing_bland_altman = (
-        altair.Chart(data_industry)
-        .mark_point()
-        .encode(
-            x=altair.X(
-                "emissions_r:Q",
-                axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
-                scale=altair.Scale(type="log", nice=False),
+    manufacturing_bland_altman = altair.Chart(data_industry).mark_point(
+        opacity=opacity, size=size, strokeWidth=stroke_width
+    ).encode(
+        x=altair.X(
+            "emissions_r:Q",
+            axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
+            scale=altair.Scale(type="log", nice=False),
+        ),
+        y=altair.Y(
+            "ct_iep_ratio:Q",
+            axis=RATIO_AXIS,
+            scale=altair.Scale(type="log", nice=False),
+        ),
+        color=altair.Color("subsector:N", title="Subsector"),
+        shape=altair.Shape("subsector:N", title="Subsector"),
+        tooltip=[
+            "year",
+            "unique_id_l",
+            "unique_id_r",
+            "source_name_l",
+            "source_name_r",
+            "subsector",
+            altair.Tooltip("emissions_r:Q", title="tCO2 (IEP)", format=".2~s"),
+            altair.Tooltip(
+                "emissions_l:Q", title="tCO2 (Climate Trace)", format=".2~s"
             ),
-            y=altair.Y(
-                "delta:Q",
-                axis=altair.Axis(
-                    title="Log-difference between IEP and CT", format=".0%"
-                ),
-                # scale=altair.Scale(type="log", nice=False),
-            ),
-            color=altair.Color("subsector:N", title="Subsector"),
-            shape=altair.Shape("subsector:N", title="Subsector"),
-            tooltip=[
-                "year",
-                "unique_id_l",
-                "unique_id_r",
-                "source_name_l",
-                "source_name_r",
-                "subsector",
-                altair.Tooltip("emissions_r:Q", title="tCO2 (IEP)", format=".2~s"),
-                altair.Tooltip(
-                    "emissions_l:Q", title="tCO2 (Climate Trace)", format=".2~s"
-                ),
-            ],
-        )
-        .properties(width=WIDTH, height=WIDTH)
+            altair.Tooltip("ct_iep_ratio:Q", title="CT / IEP", format=".2f"),
+        ],
+    ).properties(width=WIDTH, height=WIDTH) + altair.Chart(
+        altair.Data(values=[{"ct_iep_ratio": 1}])
+    ).mark_rule(color="black", strokeDash=[4, 4], opacity=0.6).encode(
+        y="ct_iep_ratio:Q"
     )
     manufacturing = (
         (manufacturing_scatter | manufacturing_bland_altman)

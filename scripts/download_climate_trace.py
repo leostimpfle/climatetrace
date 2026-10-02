@@ -18,7 +18,7 @@ def zenodo_link(version: Version) -> str:
 
 
 def zenodo_download_link(version: Version, archive_name: str) -> str:
-    return f"https://zenodo.org/records/{version}/files/{archive_name}?download=1"
+    return f"{zenodo_link(version=version)}/files/{archive_name}?download=1"
 
 
 # Get available files
