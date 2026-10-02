@@ -5,6 +5,7 @@ import altair
 import duckdb
 import iep
 import maketables
+import pandas as pd
 import pyfixest
 from duckdb import DuckDBPyRelation
 
@@ -211,12 +212,20 @@ if __name__ == "__main__":
             ORDER BY GROUPING(sector), sector, GROUPING(subsector), subsector"""
         )
     )
+    match_share_data = match_share.df()
+    match_share_data["Sector"] = pd.Categorical(
+        match_share_data["Sector"],
+        categories=["All sectors", "Power", "Manufacturing"],
+        ordered=True,
+    )
     match_share_table = maketables.DTable(
-        match_share.df(),
+        match_share_data,
         vars=["Total", "Matched", "Matched facilities", "Matched emissions"],
         stats=["mean"],
         bycol=["Sector", "Climate Trace Subsector"],
         hide_stats=True,
+        observed=True,
+        rgroup_sep="",
         labels={
             "Total": "Facilities",
             "Matched": "Matched",
@@ -241,6 +250,7 @@ if __name__ == "__main__":
             "data_align": "c",
             "first_row_addlinespace": None,
             "data_addlinespace": None,
+            "rgroup_addlinespace": "1ex",
         },
     )
     match_share_path.write_text(match_share_tex.replace("%", r"\%"), encoding="utf-8")
