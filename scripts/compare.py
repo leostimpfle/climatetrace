@@ -103,7 +103,7 @@ if __name__ == "__main__":
         climatetrace.climatetrace.load_emissions(connection=connection)
         # Exclude facilities whose Climate Trace data comes from E-PRTR/IEP
         # .filter("NOT starts_with(native_source_id, 'eprtr')")
-        .filter(f"subsector IN {SECTORS}")
+        .filter(f"sector = 'power' OR subsector IN {SECTORS}")
         .join(links, condition="source_id = unique_id_l", how="left")
         .filter("gas IN ('co2', 'nox')")
         .aggregate(
@@ -111,6 +111,7 @@ if __name__ == "__main__":
             unique_id_r,
             iso3_country,
             source_name AS source_name_l,
+            UPPER(SUBSTRING(sector, 1, 1)) || SUBSTRING(sector, 2) AS sector,
             subsector,
             match_probability,
             gas,
@@ -167,11 +168,12 @@ if __name__ == "__main__":
         condition="iso2_country = country_code",
         how="inner",
     ).create_view("_match", replace=True)
-    connection.sql(
+    match_share = connection.sql(
         dedent(
             """WITH facility_year AS (
                 SELECT
                     ct.unique_id_l,
+                    ct.sector,
                     ct.subsector,
                     ct.year,
                     ct.emissions_l,
@@ -187,15 +189,17 @@ if __name__ == "__main__":
             facility AS (
                 SELECT
                     unique_id_l,
+                    sector,
                     subsector,
                     SUM(emissions_l) AS emissions_l,
                     BOOL_OR(
                         emissions_l IS NOT NULL AND emissions_r IS NOT NULL
                     ) AS matched
                 FROM facility_year
-                GROUP BY unique_id_l, subsector
+                GROUP BY unique_id_l, sector, subsector
             )
             SELECT
+                COALESCE(sector, 'All sectors') AS "Sector",
                 COALESCE(subsector, 'Total') AS "Climate Trace Subsector",
                 COUNT(*) AS Total,
                 COUNT(*) FILTER (matched) AS "Matched",
@@ -203,28 +207,47 @@ if __name__ == "__main__":
                 COALESCE(SUM(emissions_l) FILTER (matched), 0)
                     / SUM(emissions_l) AS "Matched emissions"
             FROM facility
-            GROUP BY ROLLUP(subsector)
-            ORDER BY GROUPING(subsector), subsector"""
+            GROUP BY GROUPING SETS ((sector, subsector), ())
+            ORDER BY GROUPING(sector), sector, GROUPING(subsector), subsector"""
         )
-    ).df().to_latex(
-        OUTPUT / "tables" / "match-share.tex",
-        formatters={
-            "Matched": lambda x: f"{x:,.0f}",
-            "Matched (with emissions)": lambda x: f"{x:,.0f}",
-            "Total": lambda x: f"{x:,.0f}",
-            "Matched facilities": lambda x: f"{x * 100:.1f}\\%",
-            "Matched emissions": lambda x: f"{x * 100:.1f}\\%",
-        },
-        escape=True,
-        index=False,
-        column_format="lcccc",
     )
+    match_share_table = maketables.DTable(
+        match_share.df(),
+        vars=["Total", "Matched", "Matched facilities", "Matched emissions"],
+        stats=["mean"],
+        bycol=["Sector", "Climate Trace Subsector"],
+        hide_stats=True,
+        labels={
+            "Total": "Facilities",
+            "Matched": "Matched",
+            "Matched facilities": "Matched Facilities",
+            "Matched emissions": "Matched Emissions",
+        },
+        format_spec={
+            "Total": ",.0f",
+            "Matched": ",.0f",
+            "Matched facilities": ".1%",
+            "Matched emissions": ".1%",
+        },
+        notes=None,
+    )
+    match_share_table.df = match_share_table.df.T
+    match_share_table.rgroup_display = True
+    match_share_path = OUTPUT / "tables" / "match-share.tex"
+    match_share_tex = match_share_table.make(
+        type="tex",
+        tex_style={
+            "tab_width": None,
+            "data_align": "c",
+            "first_row_addlinespace": None,
+            "data_addlinespace": None,
+        },
+    )
+    match_share_path.write_text(match_share_tex.replace("%", r"\%"), encoding="utf-8")
     data_climatetrace.join(
         connection.table("iep"),
         condition="year, unique_id_l, unique_id_r, gas",
         how="left",
-    ).select(
-        "*, CASE WHEN subsector = 'electricity-generation' THEN 'Power' ELSE 'Manufacturing' END AS sector"
     ).create("data")
 
     # %% scatter plots
