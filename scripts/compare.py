@@ -22,6 +22,11 @@ SECTORS: Final[tuple[str, ...]] = (
     "petrochemical-steam-cracking",
     "pulp-and-paper",
 )
+RATIO_AXIS: Final[altair.Axis] = altair.Axis(
+    title="Climate Trace / Indusrial Emissions Portal",
+    format=".2f",
+    tickCount=7,
+)
 
 LABELS: Final[dict[str, str]] = {
     "emissions_l": r"$\operatorname{Emissions}^\text{ct}_{ft}$",
@@ -223,14 +228,17 @@ if __name__ == "__main__":
     ).create("data")
 
     # %% scatter plots
+    opacity: Final[float] = 0.9
+    size: Final[float] = 10
+    stroke_width = 1
     data_full = (
         connection.table("data")
-        .select(
-            "*, LN(emissions_r/emissions_l) AS delta, (emissions_r + emissions_l)/2 AS avg_iep_ct"
-        )
+        .select("*, emissions_l / emissions_r AS ct_iep_ratio")
         .filter(f"subsector IN {SECTORS} AND emissions_r > 1e5 and emissions_l > 1e5")
     )
-    full_scatter = altair.Chart(data_full).mark_point().encode(
+    full_scatter = altair.Chart(data_full).mark_point(
+        opacity=opacity, size=size, strokeWidth=stroke_width
+    ).encode(
         x=altair.X(
             "emissions_r:Q",
             axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
@@ -257,43 +265,38 @@ if __name__ == "__main__":
         ],
     ).properties(width=WIDTH, height=WIDTH) + diagonal(data_full)
 
-    full_bland_altman = (
-        altair.Chart(data_full)
-        .mark_point()
-        .encode(
-            x=altair.X(
-                "emissions_r:Q",
-                axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
-                scale=altair.Scale(type="log", nice=False),
+    full_bland_altman = altair.Chart(data_full).mark_point(
+        opacity=opacity, size=size, strokeWidth=stroke_width
+    ).encode(
+        x=altair.X(
+            "emissions_r:Q",
+            axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
+            scale=altair.Scale(type="log", nice=False),
+        ),
+        y=altair.Y(
+            "ct_iep_ratio:Q",
+            axis=RATIO_AXIS,
+            scale=altair.Scale(type="log", nice=False),
+        ),
+        color=altair.Color("sector:N", title="Sector"),
+        shape=altair.Shape("sector:N", title="Sector"),
+        tooltip=[
+            "year",
+            "unique_id_l",
+            "unique_id_r",
+            "source_name_l",
+            "source_name_r",
+            "subsector",
+            altair.Tooltip("emissions_r:Q", title="tCO2 (IEP)", format=".2~s"),
+            altair.Tooltip(
+                "emissions_l:Q", title="tCO2 (Climate Trace)", format=".2~s"
             ),
-            # x=altair.X(
-            #     "avg_iep_ct:Q",
-            #     axis=altair.Axis(title="Industrial Emissions ", format="~s"),
-            #     scale=altair.Scale(type="log", nice=False),
-            # ),
-            y=altair.Y(
-                "delta:Q",
-                axis=altair.Axis(
-                    title="Log-difference between IEP and CT", format=".0%"
-                ),
-                # scale=altair.Scale(type="log", nice=False),
-            ),
-            color=altair.Color("sector:N", title="Sector"),
-            shape=altair.Shape("sector:N", title="Sector"),
-            tooltip=[
-                "year",
-                "unique_id_l",
-                "unique_id_r",
-                "source_name_l",
-                "source_name_r",
-                "subsector",
-                altair.Tooltip("emissions_r:Q", title="tCO2 (IEP)", format=".2~s"),
-                altair.Tooltip(
-                    "emissions_l:Q", title="tCO2 (Climate Trace)", format=".2~s"
-                ),
-            ],
-        )
-        .properties(width=WIDTH, height=WIDTH)
+            altair.Tooltip("ct_iep_ratio:Q", title="CT / IEP", format=".2f"),
+        ],
+    ).properties(width=WIDTH, height=WIDTH) + altair.Chart(
+        altair.Data(values=[{"ct_iep_ratio": 1}])
+    ).mark_rule(color="black", strokeDash=[4, 4], opacity=0.6).encode(
+        y="ct_iep_ratio:Q"
     )
     full = (
         (full_scatter | full_bland_altman)
@@ -306,14 +309,14 @@ if __name__ == "__main__":
 
     data_industry = (
         connection.table("data")
-        .select(
-            "*, LN(emissions_r/emissions_l) AS delta, (emissions_r + emissions_l)/2 AS avg_iep_ct"
-        )
+        .select("*, emissions_l / emissions_r AS ct_iep_ratio")
         .filter(
             f"sector = 'Manufacturing' AND subsector IN {SECTORS} AND emissions_r > 1e5 and emissions_l > 1e5"
         )
     )
-    manufacturing_scatter = altair.Chart(data_industry).mark_point().encode(
+    manufacturing_scatter = altair.Chart(data_industry).mark_point(
+        opacity=opacity, size=size, strokeWidth=stroke_width
+    ).encode(
         x=altair.X(
             "emissions_r:Q",
             axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
@@ -340,38 +343,38 @@ if __name__ == "__main__":
         ],
     ).properties(width=WIDTH, height=WIDTH) + diagonal(data_full)
 
-    manufacturing_bland_altman = (
-        altair.Chart(data_industry)
-        .mark_point()
-        .encode(
-            x=altair.X(
-                "emissions_r:Q",
-                axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
-                scale=altair.Scale(type="log", nice=False),
+    manufacturing_bland_altman = altair.Chart(data_industry).mark_point(
+        opacity=opacity, size=size, strokeWidth=stroke_width
+    ).encode(
+        x=altair.X(
+            "emissions_r:Q",
+            axis=altair.Axis(title="Industrial Emissions Portal", format="~s"),
+            scale=altair.Scale(type="log", nice=False),
+        ),
+        y=altair.Y(
+            "ct_iep_ratio:Q",
+            axis=RATIO_AXIS,
+            scale=altair.Scale(type="log", nice=False),
+        ),
+        color=altair.Color("subsector:N", title="Subsector"),
+        shape=altair.Shape("subsector:N", title="Subsector"),
+        tooltip=[
+            "year",
+            "unique_id_l",
+            "unique_id_r",
+            "source_name_l",
+            "source_name_r",
+            "subsector",
+            altair.Tooltip("emissions_r:Q", title="tCO2 (IEP)", format=".2~s"),
+            altair.Tooltip(
+                "emissions_l:Q", title="tCO2 (Climate Trace)", format=".2~s"
             ),
-            y=altair.Y(
-                "delta:Q",
-                axis=altair.Axis(
-                    title="Log-difference between IEP and CT", format=".0%"
-                ),
-                # scale=altair.Scale(type="log", nice=False),
-            ),
-            color=altair.Color("subsector:N", title="Subsector"),
-            shape=altair.Shape("subsector:N", title="Subsector"),
-            tooltip=[
-                "year",
-                "unique_id_l",
-                "unique_id_r",
-                "source_name_l",
-                "source_name_r",
-                "subsector",
-                altair.Tooltip("emissions_r:Q", title="tCO2 (IEP)", format=".2~s"),
-                altair.Tooltip(
-                    "emissions_l:Q", title="tCO2 (Climate Trace)", format=".2~s"
-                ),
-            ],
-        )
-        .properties(width=WIDTH, height=WIDTH)
+            altair.Tooltip("ct_iep_ratio:Q", title="CT / IEP", format=".2f"),
+        ],
+    ).properties(width=WIDTH, height=WIDTH) + altair.Chart(
+        altair.Data(values=[{"ct_iep_ratio": 1}])
+    ).mark_rule(color="black", strokeDash=[4, 4], opacity=0.6).encode(
+        y="ct_iep_ratio:Q"
     )
     manufacturing = (
         (manufacturing_scatter | manufacturing_bland_altman)
