@@ -6,6 +6,7 @@ dependencies = [
     "altair>=6.0.0",
     "duckdb>=1.5.1",
     "gem",
+    "google-auth[requests]>=2.62.0",
     "iep",
     "maketables>=0.1.8",
     "pyarrow>=23.0.1",
