@@ -103,7 +103,7 @@ if __name__ == "__main__":
     (
         climatetrace.climatetrace.load_emissions(connection=connection)
         # Exclude facilities whose Climate Trace data comes from E-PRTR/IEP
-        # .filter("NOT starts_with(native_source_id, 'eprtr')")
+        .filter("NOT starts_with(native_source_id, 'eprtr')")
         .filter(f"sector = 'power' OR subsector IN {SECTORS}")
         .join(links, condition="source_id = unique_id_l", how="left")
         .filter("gas IN ('co2', 'nox')")

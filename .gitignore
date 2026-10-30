@@ -1,5 +1,6 @@
 __pycache__
 input/climatetrace
+input/trace-data-383422.climate_trace.emissions_sources_v*
 input/trace-data-383422.climate_trace.emissions_sources_uncertainty_*
 scripts/linked_data.duckdb
 scripts/climate-trace-512414-81279dfd174a.json
