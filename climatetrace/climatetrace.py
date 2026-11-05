@@ -69,3 +69,11 @@ def load_emissions_confidence(
     file_name = f"*_emissions_sources_confidence_{version.name}.*"
     path = Path(_INPUT, "*", file_name)
     return _load(path=path, connection=connection)
+
+
+def load_emissions_uncertainty(
+    version: Version = _VERSION, connection: DuckDBPyConnection = _DEFAULT_CONNECTION
+) -> DuckDBPyRelation:
+    file_name = f"*_emissions_sources_uncertainty_{version.name}.*"
+    path = Path(_INPUT, "*", file_name)
+    return _load(path=path, connection=connection)
