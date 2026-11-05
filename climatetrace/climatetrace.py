@@ -31,7 +31,7 @@ class Version(IntEnum):
     v5_12_0 = 23789204
 
 
-_VERSION: Final[Version] = Version.v4_8_0
+_VERSION: Final[Version] = Version.v5_12_0
 _INPUT: Final[Path] = Path(__file__).parents[1] / "input" / "climatetrace"
 _DEFAULT_CONNECTION: Final[DuckDBPyConnection] = duckdb.default_connection()
 

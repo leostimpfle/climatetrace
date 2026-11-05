@@ -88,7 +88,7 @@ def diagonal(data: DuckDBPyRelation) -> altair.Chart:
     )
 
 
-VERSION: Final = climatetrace.climatetrace.Version.v5_11_0
+VERSION: Final = climatetrace.climatetrace.Version.v5_12_0
 MATCH_PROBABILITY_THRESHOLD: Final[float] = 0.8
 YEARS: Final[tuple[int, ...]] = (2021, 2022, 2023, 2024)
 if __name__ == "__main__":
