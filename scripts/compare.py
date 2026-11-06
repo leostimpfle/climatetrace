@@ -91,40 +91,52 @@ def diagonal(data: DuckDBPyRelation) -> altair.Chart:
 VERSION: Final = climatetrace.climatetrace.Version.v5_12_0
 MATCH_PROBABILITY_THRESHOLD: Final[float] = 0.8
 YEARS: Final[tuple[int, ...]] = (2021, 2022, 2023, 2024)
-if __name__ == "__main__":
-    connection = duckdb.connect()
 
-    # Load links.csv
-    print("Loading links.csv...")
-    links_path = Path(__file__).with_name("links.csv")
-    links = connection.read_csv(links_path.as_posix()).filter(
-        f"match_probability > {MATCH_PROBABILITY_THRESHOLD}"
-    )
 
-    # Load Climate Trace data
-    print("Loading Climate Trace data...")
-    (
-        climatetrace.climatetrace.load_emissions(version=VERSION, connection=connection)
-        .join(
-            climatetrace.climatetrace.load_emissions_uncertainty(
-                version=VERSION,
-                connection=connection,
-            ).select(
-                "source_id, start_time, end_time, gas, "
-                "emissions_quantity AS emissions_uncertainty"
-            ),
-            condition="source_id, start_time, end_time, gas",
-            how="left",
-        )
+def prepare_climatetrace(
+    links: DuckDBPyRelation,
+    version: climatetrace.climatetrace.Version,
+    connection: duckdb.DuckDBPyConnection,
+    *,
+    include_uncertainty: bool = False,
+    matched_only: bool = False,
+) -> tuple[DuckDBPyRelation, DuckDBPyRelation]:
+    """Return annual comparison emissions and their monthly source rows."""
+    monthly = (
+        climatetrace.climatetrace.load_emissions(version=version, connection=connection)
         .filter(f"sector = 'power' OR subsector IN {SECTORS}")
-        .join(links, condition="source_id = unique_id_l", how="left")
+        .join(
+            links,
+            condition="source_id = unique_id_l",
+            how="inner" if matched_only else "left",
+        )
         .filter("gas IN ('co2', 'nox')")
-        .create("monthly")
     )
-    (
-        connection.table("monthly")
-        .aggregate(
-            """source_id AS unique_id_l,
+    if include_uncertainty:
+        monthly = (
+            monthly.join(
+                climatetrace.climatetrace.load_emissions_uncertainty(
+                    version=version,
+                    connection=connection,
+                ).select(
+                    "source_id, start_time, end_time, gas, "
+                    "emissions_quantity AS emissions_uncertainty"
+                ),
+                condition="source_id, start_time, end_time, gas",
+                how="left",
+            )
+        )
+    uncertainty_aggregation = ""
+    if include_uncertainty:
+        uncertainty_aggregation = """
+            , CASE WHEN COUNT(emissions_uncertainty) = COUNT(*)
+                THEN SQRT(SUM(POWER(emissions_uncertainty, 2))) END AS emissions_uncertainty
+            , CASE WHEN COUNT(emissions_uncertainty) = COUNT(*)
+                THEN SUM(emissions_uncertainty) END AS emissions_uncertainty_correlated
+        """
+    annual = (
+        monthly.aggregate(
+            f"""source_id AS unique_id_l,
             unique_id_r,
             iso3_country,
             source_name AS source_name_l,
@@ -134,24 +146,19 @@ if __name__ == "__main__":
             gas,
             YEAR(start_time) AS year,
             SUM(emissions_quantity) AS emissions_l
-            , CASE WHEN COUNT(emissions_uncertainty) = COUNT(*)
-                THEN SQRT(SUM(POWER(emissions_uncertainty, 2))) END AS emissions_uncertainty
-            , CASE WHEN COUNT(emissions_uncertainty) = COUNT(*)
-                THEN SUM(emissions_uncertainty) END AS emissions_uncertainty_correlated
+            {uncertainty_aggregation}
             """
         )
-        .create("climatetrace")
     )
 
-    # Map ISO3 to ISO2
-    print("Mapping country codes...")
-    data_climatetrace = map_iso3_to_iso2(
-        data=connection.table("climatetrace"), connection=connection
-    )
+    return map_iso3_to_iso2(annual, connection=connection), monthly
 
-    # Load IEP data
-    print("Loading IEP data...")
-    (
+
+def prepare_iep(
+    links: DuckDBPyRelation, connection: duckdb.DuckDBPyConnection
+) -> DuckDBPyRelation:
+    """Prepare annual IEP emissions for the supplied facility links."""
+    return (
         # iep.facility.pollutant_release.load(
         #     sanitise=False, deduplicate=False, connection=connection
         # )
@@ -179,8 +186,22 @@ if __name__ == "__main__":
             SUM(totalPollutantQuantityKg)/1000 AS emissions_r 
             """
         )
-        .create("iep")
     )
+
+if __name__ == "__main__":
+    connection = duckdb.connect()
+
+    # Load links.csv
+    print("Loading links.csv...")
+    links_path = Path(__file__).with_name("links.csv")
+    links = connection.read_csv(links_path.as_posix()).filter(
+        f"match_probability > {MATCH_PROBABILITY_THRESHOLD}"
+    )
+
+    data_climatetrace, monthly = prepare_climatetrace(
+        links, VERSION, connection, include_uncertainty=True
+    )
+    prepare_iep(links, connection).create("iep")
 
     data_climatetrace.join(
         connection.table("iep"),
