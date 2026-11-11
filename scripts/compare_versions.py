@@ -18,7 +18,7 @@ from compare import (
 )
 
 from climatetrace.climatetrace import Version
-from climatetrace.utils import OUTPUT
+from climatetrace.utils import OUTPUT, WIDTH
 
 if __name__ == "__main__":
     connection = duckdb.connect()
@@ -106,7 +106,14 @@ if __name__ == "__main__":
     plot_data = results.to_arrow_table()
     points = altair.Chart(plot_data).encode(
         x=altair.X("Estimate:Q", title=None),
-        y=altair.Y("version:O", sort=[v.name for v in Version], title=None),
+        y=altair.Y(
+            "version:O",
+            sort=[v.name for v in Version],
+            title=None,
+            axis=altair.Axis(
+                labelExpr='replace(replace(replace(datum.label, "v", ""), "_", "."), "_", ".")'
+            ),
+        ),
         yOffset=altair.YOffset("specification:N", sort=["Levels", "Logs"]),
         color=altair.Color(
             "specification:N",
@@ -138,7 +145,7 @@ if __name__ == "__main__":
             .mark_rule(strokeDash=[4, 4], color="gray")
             .encode(x="reference:Q")
         )
-        .properties(width=300, height=200)
+        .properties(width=WIDTH / 1.5, height=WIDTH / 1.5)
         .facet(
             column=altair.Column(
                 "Sample:N", title=None, sort=["All", "Manufacturing", "Power"]
@@ -147,5 +154,5 @@ if __name__ == "__main__":
         .resolve_scale(x="shared")
     )
     chart.save(
-        OUTPUT / "figures" / "climate-trace-versions-regression-fixed-effects.pdf"
+        OUTPUT / "figures" / "climate-trace-version-regression-fixed-effects.pdf"
     )

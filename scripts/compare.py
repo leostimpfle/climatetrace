@@ -11,7 +11,7 @@ import pyfixest
 from duckdb import DuckDBPyRelation
 
 import climatetrace
-from climatetrace.utils import HEIGHT, OUTPUT, WIDTH, map_iso3_to_iso2
+from climatetrace.utils import OUTPUT, WIDTH, map_iso3_to_iso2
 
 # Glass and lime are excluded because agreement with IEP suggests shared inputs.
 SECTORS: Final[tuple[str, ...]] = (
@@ -113,18 +113,16 @@ def prepare_climatetrace(
         .filter("gas IN ('co2', 'nox')")
     )
     if include_uncertainty:
-        monthly = (
-            monthly.join(
-                climatetrace.climatetrace.load_emissions_uncertainty(
-                    version=version,
-                    connection=connection,
-                ).select(
-                    "source_id, start_time, end_time, gas, "
-                    "emissions_quantity AS emissions_uncertainty"
-                ),
-                condition="source_id, start_time, end_time, gas",
-                how="left",
-            )
+        monthly = monthly.join(
+            climatetrace.climatetrace.load_emissions_uncertainty(
+                version=version,
+                connection=connection,
+            ).select(
+                "source_id, start_time, end_time, gas, "
+                "emissions_quantity AS emissions_uncertainty"
+            ),
+            condition="source_id, start_time, end_time, gas",
+            how="left",
         )
     uncertainty_aggregation = ""
     if include_uncertainty:
@@ -134,9 +132,8 @@ def prepare_climatetrace(
             , CASE WHEN COUNT(emissions_uncertainty) = COUNT(*)
                 THEN SUM(emissions_uncertainty) END AS emissions_uncertainty_correlated
         """
-    annual = (
-        monthly.aggregate(
-            f"""source_id AS unique_id_l,
+    annual = monthly.aggregate(
+        f"""source_id AS unique_id_l,
             unique_id_r,
             iso3_country,
             source_name AS source_name_l,
@@ -148,7 +145,6 @@ def prepare_climatetrace(
             SUM(emissions_quantity) AS emissions_l
             {uncertainty_aggregation}
             """
-        )
     )
 
     return map_iso3_to_iso2(annual, connection=connection), monthly
@@ -187,6 +183,7 @@ def prepare_iep(
             """
         )
     )
+
 
 if __name__ == "__main__":
     connection = duckdb.connect()
@@ -640,6 +637,7 @@ if __name__ == "__main__":
         "log(emissions_l)": r"$\ln\operatorname{Emissions}_f^\text{ct}$",
         "log(emissions_r)": r"$\ln\operatorname{Emissions}_f^\text{iep}$",
         "sector": "Sector fixed effects",
+        "sector_technology": "Sector-technology fixed effects",
     }
 
     # Calculate discrepancies and uncertainty shares before averaging across years.
@@ -715,7 +713,6 @@ if __name__ == "__main__":
         # fml="log(absolute_error) ~ log(uncertainty_share) + sw(1, log(emissions_r))",
         # fml="log(absolute_error) ~ log(emissions_uncertainty) + sw(1, log(emissions_r))",
         fml="log(absolute_error) ~ log(emissions_uncertainty) | sector_technology ",
-        # fml="log(absolute_error) ~ log(emissions_uncertainty) | sector_technology",
         # fml="log(absolute_error) ~ log(uncertainty_share) | sector",
         data=regression_sample,  # .filter("sector = 'Manufacturing'"),
         vcov="HC1",

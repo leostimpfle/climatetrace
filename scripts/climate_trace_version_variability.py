@@ -130,9 +130,9 @@ connection.sql(
         l.version AS version_x,
         r.version AS version_y,
         corr(l.emissions_quantity, r.emissions_quantity) AS "Levels",
-        corr(l.within_emissions, r.within_emissions) AS "Levels (within facility)",
+        --corr(l.within_emissions, r.within_emissions) AS "Levels (within facility)",
         corr(l.change, r.change) AS "Changes (absolute)",
-        corr(l.relative_change, r.relative_change) AS "Changes (relative)"
+        --corr(l.relative_change, r.relative_change) AS "Changes (relative)"
     FROM series l
     JOIN series r USING (facility_time)
     GROUP BY l.version, r.version
@@ -141,7 +141,12 @@ connection.sql(
 
 # %%
 altair.Chart(connection.table("pairwise_correlations")).transform_fold(
-    ["Levels", "Levels (within facility)", "Changes (absolute)", "Changes (relative)"],
+    [
+        "Levels",
+        # "Levels (within facility)",
+        "Changes (absolute)",
+        # "Changes (relative)",
+    ],
     as_=["measure", "correlation"],
 ).mark_rect().encode(
     x=altair.X(
@@ -164,6 +169,7 @@ altair.Chart(connection.table("pairwise_correlations")).transform_fold(
     color=altair.Color(
         "correlation:Q",
         scale=altair.Scale(domain=[0, 1], scheme="redblue"),
+        title="Correlation",
     ),
     tooltip=[
         "version_x:N",
@@ -176,9 +182,9 @@ altair.Chart(connection.table("pairwise_correlations")).transform_fold(
         "measure:N",
         sort=[
             "Levels ",
-            "Levels (within facility)",
+            # "Levels (within facility)",
             "Changes (absolute)",
-            "Changes (relative)",
+            # "Changes (relative)",
         ],
         title=None,
     ),
@@ -198,6 +204,7 @@ source_ids: tuple[int, ...] = (
 )
 
 version_order = [v.name for v in Version]
+version_label_expr = 'replace(replace(replace(datum.label, "v", ""), "_", "."), "_", ".")'
 altair.Chart(
     connection.table("data")
     .filter(f"source_id IN {source_ids}")
@@ -209,12 +216,14 @@ altair.Chart(
         "version:O",
         sort=version_order,
         scale=altair.Scale(domain=version_order),
+        legend=altair.Legend(labelExpr=version_label_expr),
         title="Version",
     ),
     strokeDash=altair.StrokeDash(
         "version:O",
         sort=version_order,
         scale=altair.Scale(domain=version_order),
+        legend=altair.Legend(labelExpr=version_label_expr),
         title="Version",
     ),
     facet=altair.Facet("facility", columns=2, title=None),
