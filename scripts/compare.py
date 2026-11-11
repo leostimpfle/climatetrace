@@ -1,3 +1,4 @@
+from pathlib import Path
 from textwrap import dedent
 from typing import Final
 
@@ -10,15 +11,14 @@ import pyfixest
 from duckdb import DuckDBPyRelation
 
 import climatetrace
-from climatetrace.utils import HEIGHT, OUTPUT, WIDTH, map_iso3_to_iso2
+from climatetrace.utils import OUTPUT, WIDTH, map_iso3_to_iso2
 
+# Glass and lime are excluded because agreement with IEP suggests shared inputs.
 SECTORS: Final[tuple[str, ...]] = (
     "electricity-generation",
     "aluminum",
     "cement",
-    "glass",
     "iron-and-steel",
-    "lime",
     "other-metals",
     "petrochemical-steam-cracking",
     "pulp-and-paper",
@@ -88,27 +88,52 @@ def diagonal(data: DuckDBPyRelation) -> altair.Chart:
     )
 
 
+VERSION: Final = climatetrace.climatetrace.Version.v5_12_0
 MATCH_PROBABILITY_THRESHOLD: Final[float] = 0.8
-if __name__ == "__main__":
-    connection = duckdb.connect()
+YEARS: Final[tuple[int, ...]] = (2021, 2022, 2023, 2024)
 
-    # Load links.csv
-    print("Loading links.csv...")
-    links = connection.read_csv("links.csv").filter(
-        f"match_probability > {MATCH_PROBABILITY_THRESHOLD}"
-    )
 
-    # Load Climate Trace data
-    print("Loading Climate Trace data...")
-    (
-        climatetrace.climatetrace.load_emissions(connection=connection)
-        # Exclude facilities whose Climate Trace data comes from E-PRTR/IEP
-        # .filter("NOT starts_with(native_source_id, 'eprtr')")
+def prepare_climatetrace(
+    links: DuckDBPyRelation,
+    version: climatetrace.climatetrace.Version,
+    connection: duckdb.DuckDBPyConnection,
+    *,
+    include_uncertainty: bool = False,
+    matched_only: bool = False,
+) -> tuple[DuckDBPyRelation, DuckDBPyRelation]:
+    """Return annual comparison emissions and their monthly source rows."""
+    monthly = (
+        climatetrace.climatetrace.load_emissions(version=version, connection=connection)
         .filter(f"sector = 'power' OR subsector IN {SECTORS}")
-        .join(links, condition="source_id = unique_id_l", how="left")
+        .join(
+            links,
+            condition="source_id = unique_id_l",
+            how="inner" if matched_only else "left",
+        )
         .filter("gas IN ('co2', 'nox')")
-        .aggregate(
-            """source_id AS unique_id_l,
+    )
+    if include_uncertainty:
+        monthly = monthly.join(
+            climatetrace.climatetrace.load_emissions_uncertainty(
+                version=version,
+                connection=connection,
+            ).select(
+                "source_id, start_time, end_time, gas, "
+                "emissions_quantity AS emissions_uncertainty"
+            ),
+            condition="source_id, start_time, end_time, gas",
+            how="left",
+        )
+    uncertainty_aggregation = ""
+    if include_uncertainty:
+        uncertainty_aggregation = """
+            , CASE WHEN COUNT(emissions_uncertainty) = COUNT(*)
+                THEN SQRT(SUM(POWER(emissions_uncertainty, 2))) END AS emissions_uncertainty
+            , CASE WHEN COUNT(emissions_uncertainty) = COUNT(*)
+                THEN SUM(emissions_uncertainty) END AS emissions_uncertainty_correlated
+        """
+    annual = monthly.aggregate(
+        f"""source_id AS unique_id_l,
             unique_id_r,
             iso3_country,
             source_name AS source_name_l,
@@ -118,20 +143,18 @@ if __name__ == "__main__":
             gas,
             YEAR(start_time) AS year,
             SUM(emissions_quantity) AS emissions_l
+            {uncertainty_aggregation}
             """
-        )
-        .create("climatetrace")
     )
 
-    # Map ISO3 to ISO2
-    print("Mapping country codes...")
-    data_climatetrace = map_iso3_to_iso2(
-        data=connection.table("climatetrace"), connection=connection
-    )
+    return map_iso3_to_iso2(annual, connection=connection), monthly
 
-    # Load IEP data
-    print("Loading IEP data...")
-    (
+
+def prepare_iep(
+    links: DuckDBPyRelation, connection: duckdb.DuckDBPyConnection
+) -> DuckDBPyRelation:
+    """Prepare annual IEP emissions for the supplied facility links."""
+    return (
         # iep.facility.pollutant_release.load(
         #     sanitise=False, deduplicate=False, connection=connection
         # )
@@ -159,16 +182,30 @@ if __name__ == "__main__":
             SUM(totalPollutantQuantityKg)/1000 AS emissions_r 
             """
         )
-        .create("iep")
     )
 
-    # Create match view
-    print("Creating match view...")
+
+if __name__ == "__main__":
+    connection = duckdb.connect()
+
+    # Load links.csv
+    print("Loading links.csv...")
+    links_path = Path(__file__).with_name("links.csv")
+    links = connection.read_csv(links_path.as_posix()).filter(
+        f"match_probability > {MATCH_PROBABILITY_THRESHOLD}"
+    )
+
+    data_climatetrace, monthly = prepare_climatetrace(
+        links, VERSION, connection, include_uncertainty=True
+    )
+    prepare_iep(links, connection).create("iep")
+
     data_climatetrace.join(
-        connection.table("iep").select("country_code").distinct(),
-        condition="iso2_country = country_code",
-        how="inner",
-    ).create_view("_match", replace=True)
+        connection.table("iep"),
+        condition="year, unique_id_l, unique_id_r, gas",
+        how="left",
+    ).create("data")
+
     match_share = connection.sql(
         dedent(
             """WITH facility_year AS (
@@ -178,14 +215,10 @@ if __name__ == "__main__":
                     ct.subsector,
                     ct.year,
                     ct.emissions_l,
-                    iep.emissions_r
-                FROM _match AS ct
-                LEFT JOIN iep
-                    ON ct.year = iep.year
-                    AND ct.unique_id_l = iep.unique_id_l
-                    AND ct.unique_id_r = iep.unique_id_r
-                    AND ct.gas = iep.gas
+                    ct.emissions_r
+                FROM data AS ct
                 WHERE ct.gas = 'co2'
+                    AND ct.iso2_country IN (SELECT DISTINCT country_code FROM iep)
             ),
             facility AS (
                 SELECT
@@ -238,7 +271,7 @@ if __name__ == "__main__":
             "Matched facilities": ".1%",
             "Matched emissions": ".1%",
         },
-        notes=None,
+        notes=None,  # ty: ignore[invalid-argument-type]
     )
     match_share_table.df = match_share_table.df.T
     match_share_table.rgroup_display = True
@@ -254,11 +287,6 @@ if __name__ == "__main__":
         },
     )
     match_share_path.write_text(match_share_tex.replace("%", r"\%"), encoding="utf-8")
-    data_climatetrace.join(
-        connection.table("iep"),
-        condition="year, unique_id_l, unique_id_r, gas",
-        how="left",
-    ).create("data")
 
     # %% scatter plots
     opacity: Final[float] = 0.9
@@ -420,21 +448,15 @@ if __name__ == "__main__":
 
     # %% facility examples
     source_ids: tuple[int, ...] = (
-        # 25450764,  # Belchatow power station
-        25450821,
-        447950,
-        4402949,
-        42546247,
-        # 32438397,
-        1896644,
-        # 44375521,
-        # 44375635,
-        38467383,
-        # 18648342,
-        1566806,
-        1566429,
+        1896644,  #'Aalborg Portland Holding A/S Aalborg 1'),
+        42546247,  # 'Sant Vicent dels Horts Cement Plant'),
+        4402949,  # 'Maritsa Iztok-2 power station'),
+        18648342,  # 'BASF Antwerpen, NV Antwerp '),
+        1566806,  #'ArcelorMittal Asturias (Aviles) steel plant'),
+        25450821,  # 'Fiume Santo power station'),
+        1566429,  # 'Voestalpine Stahl Linz steel plant'),
+        447950,  #'Siekierki power station')
     )
-    # source_ids = (450244, 25452449)
     tmp = connection.sql(
         f"""WITH restricted AS (
             SELECT
@@ -606,3 +628,129 @@ if __name__ == "__main__":
         replace=True,
         file_name=(OUTPUT / "tables" / "regression-fixed-effects.tex").as_posix(),
     )
+
+    # %% uncertainty analysis
+    uncertainty_labels = {
+        "log(absolute_error)": r"$\ln\Delta^\text{abs}_f$",
+        "log(uncertainty_share)": r"$\ln\operatorname{Uncertainty}_f$",
+        "log(emissions_uncertainty)": r"$\ln\operatorname{Uncertainty}_f$",
+        "log(emissions_l)": r"$\ln\operatorname{Emissions}_f^\text{ct}$",
+        "log(emissions_r)": r"$\ln\operatorname{Emissions}_f^\text{iep}$",
+        "sector": "Sector fixed effects",
+        "sector_technology": "Sector-technology fixed effects",
+    }
+
+    # Calculate discrepancies and uncertainty shares before averaging across years.
+    annual_sample = (
+        connection.table("data")
+        .filter(
+            f"year IN {YEARS} AND emissions_l > 0 AND emissions_r > 0 "
+            "AND emissions_uncertainty IS NOT NULL AND gas = 'co2'"
+        )
+        .select(
+            """*,
+        emissions_l - emissions_r AS error,
+        ABS(emissions_l - emissions_r) AS absolute_error,
+        emissions_uncertainty / emissions_l AS uncertainty_share"""
+        )
+    )
+    annual_sample.create_view("annual_sample")
+
+    # Keep all technology/fuel components observed in the matched comparison years.
+    # Comma-separated mixtures can appear in different orders in source_type.
+    technologies = connection.sql(
+        """SELECT m.source_id AS unique_id_l,
+        STRING_AGG(DISTINCT TRIM(t.technology), ', ' ORDER BY TRIM(t.technology)) AS source_type
+        FROM monthly AS m
+        INNER JOIN annual_sample AS a
+            ON m.source_id = a.unique_id_l AND m.unique_id_r = a.unique_id_r
+            AND YEAR(m.start_time) = a.year AND m.gas = a.gas
+        CROSS JOIN UNNEST(STRING_SPLIT(
+            COALESCE(NULLIF(TRIM(m.source_type), ''), 'unknown'), ','
+        )) AS t(technology)
+        GROUP BY m.source_id"""
+    )
+
+    # One row per facility. These are means of annual measures, not uncertainties
+    # of multi-year means. Mean absolute error does not cancel signed discrepancies.
+    sample = (
+        annual_sample.aggregate(
+            """unique_id_l, unique_id_r, gas,
+            ANY_VALUE(source_name_l) AS source_name_l,
+            ANY_VALUE(source_name_r) AS source_name_r,
+            ANY_VALUE(iso3_country) AS iso3_country,
+            ANY_VALUE(iso2_country) AS iso2_country,
+            ANY_VALUE(sector) AS sector, ANY_VALUE(subsector) AS subsector,
+            MIN(match_probability) AS match_probability,
+            COUNT(DISTINCT year) AS n_years,
+            STRING_AGG(DISTINCT year::VARCHAR, ', ' ORDER BY year::VARCHAR) AS years,
+            AVG(emissions_l) AS emissions_l, AVG(emissions_r) AS emissions_r,
+            AVG(error) AS error, AVG(absolute_error) AS absolute_error,
+            AVG(emissions_uncertainty) AS emissions_uncertainty,
+            AVG(emissions_uncertainty_correlated) AS emissions_uncertainty_correlated,
+            AVG(uncertainty_share) AS uncertainty_share"""
+        )
+        .join(technologies, condition="unique_id_l", how="left")
+        .select("*, subsector || ' / ' || source_type AS sector_technology")
+    )
+    sample.create_view("facility_sample")
+    balanced_sample = sample.filter(f"n_years = {len(YEARS)}")
+
+    # Descriptive comparisons between technology groups, equally weighting facilities.
+    technology_summary = sample.aggregate(
+        """sector, subsector, source_type, sector_technology,
+        COUNT(*) AS facilities,
+        AVG(n_years) AS mean_years,
+        AVG(emissions_l) AS mean_emissions_l, AVG(emissions_r) AS mean_emissions_r,
+        AVG(absolute_error) AS mean_absolute_error,
+        AVG(uncertainty_share) AS mean_uncertainty_share"""
+    ).order("sector, subsector, source_type")
+
+    regression_sample = sample.filter("absolute_error > 0 AND uncertainty_share > 0")
+
+    # Manufacturing: between-facility association, with and without a size control.
+    fit = pyfixest.feols(
+        # fml="log(absolute_error) ~ log(uncertainty_share) + sw(1, log(emissions_r))",
+        # fml="log(absolute_error) ~ log(emissions_uncertainty) + sw(1, log(emissions_r))",
+        fml="log(absolute_error) ~ log(emissions_uncertainty) | sector_technology ",
+        # fml="log(absolute_error) ~ log(uncertainty_share) | sector",
+        data=regression_sample,  # .filter("sector = 'Manufacturing'"),
+        vcov="HC1",
+        fsplit="sector",
+    )
+    fit.summary()
+
+    models = fit.to_list()
+    table = maketables.ETable(
+        [fit],
+        labels=uncertainty_labels,
+        cat_template="",
+        model_heads=[
+            f"{s}".capitalize()
+            for fit in models
+            for s in fit.tidy()["Sample"].drop_duplicates()
+        ],
+        model_stats=[],
+        custom_model_stats={
+            # Each observation is one facility after collapsing across years.
+            "Facilities": [f"{model._N:,.0f}" for model in models],
+            "Observations": [f"{model._N:,.0f}" for model in models],
+            r"$R^2$": [f"{model._r2:.2f}" for model in models],
+            "RMSE": [f"{model._rmse:,.2f}" for model in models],
+        },
+        notes=None,  # ty:ignore[invalid-argument-type]
+    )
+    table.save(
+        type="tex",
+        replace=True,
+        file_name=(OUTPUT / "tables" / "regression-uncertainty.tex").as_posix(),
+    )
+
+    # Additional fixed effects compare facilities in the same technology group.
+    fit_technology = pyfixest.feols(
+        fml="log(absolute_error) ~ log(uncertainty_share) + log(emissions_r) | sector_technology",
+        data=regression_sample,
+        vcov="HC1",
+        fsplit="sector",
+    )
+    fit_technology.summary()
