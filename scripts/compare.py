@@ -218,7 +218,24 @@ if __name__ == "__main__":
                     ct.emissions_r
                 FROM data AS ct
                 WHERE ct.gas = 'co2'
-                    AND ct.iso2_country IN (SELECT DISTINCT country_code FROM iep)
+                    -- Restrict the denominator to facilities in countries that
+                    -- report to the IEP. A facility that is matched to an IEP
+                    -- reporting obligation is in scope by definition, so keep it
+                    -- even when the country comparison fails: iso2_country comes
+                    -- from a left join on a fixed ISO3->ISO2 map and can be NULL
+                    -- or use a different convention than IEP's countryCode, and
+                    -- such facilities would otherwise drop out of this table
+                    -- while remaining in the regression sample.
+                    AND (
+                        EXISTS (
+                            SELECT 1
+                            FROM iep AS i
+                            WHERE i.unique_id_l = ct.unique_id_l
+                        )
+                        OR ct.iso2_country IN (
+                            SELECT DISTINCT country_code FROM iep
+                        )
+                    )
             ),
             facility AS (
                 SELECT
