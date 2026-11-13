@@ -62,7 +62,7 @@ def custom_model_stats(
     stats |= {"RMSE": [f"{fit._rmse:,.2f}" for fit in models]}
     if include_average:
         stats |= {
-            r"\overline{\operatorname{Emissions}}_{ft}^\text{iep}": [
+            r"$\overline{\operatorname{Emissions}}_{ft}^{\text{iep}}$": [
                 f"{fit._X[:, -1].mean():,.2f}" for fit in models
             ]
         }
