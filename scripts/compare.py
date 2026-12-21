@@ -24,7 +24,7 @@ SECTORS: Final[tuple[str, ...]] = (
     "pulp-and-paper",
 )
 RATIO_AXIS: Final[altair.Axis] = altair.Axis(
-    title="Climate Trace / Indusrial Emissions Portal",
+    title="Climate Trace / Industrial Emissions Portal",
     format=".2f",
     tickCount=7,
 )
@@ -711,17 +711,6 @@ if __name__ == "__main__":
         .select("*, subsector || ' / ' || source_type AS sector_technology")
     )
     sample.create_view("facility_sample")
-    balanced_sample = sample.filter(f"n_years = {len(YEARS)}")
-
-    # Descriptive comparisons between technology groups, equally weighting facilities.
-    technology_summary = sample.aggregate(
-        """sector, subsector, source_type, sector_technology,
-        COUNT(*) AS facilities,
-        AVG(n_years) AS mean_years,
-        AVG(emissions_l) AS mean_emissions_l, AVG(emissions_r) AS mean_emissions_r,
-        AVG(absolute_error) AS mean_absolute_error,
-        AVG(uncertainty_share) AS mean_uncertainty_share"""
-    ).order("sector, subsector, source_type")
 
     regression_sample = sample.filter("absolute_error > 0 AND uncertainty_share > 0")
 
@@ -762,12 +751,3 @@ if __name__ == "__main__":
         replace=True,
         file_name=(OUTPUT / "tables" / "regression-uncertainty.tex").as_posix(),
     )
-
-    # Additional fixed effects compare facilities in the same technology group.
-    fit_technology = pyfixest.feols(
-        fml="log(absolute_error) ~ log(uncertainty_share) + log(emissions_r) | sector_technology",
-        data=regression_sample,
-        vcov="HC1",
-        fsplit="sector",
-    )
-    fit_technology.summary()
